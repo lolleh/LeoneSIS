@@ -12,14 +12,26 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, type AuthedRequest } from '../middleware/auth.js';
 import { ah, bad, notFound, forbidden, parseBody, parseIntParam } from '../utils/http.js';
+import { deliverExternal } from '../utils/notify.js';
 import { withTenantTx } from '../db/tenant.js';
 
 const router = Router();
 router.use(authenticate);
 
-/** Record an in-app notification (integration point for SMS/email later). */
-async function notify(q: any, userId: string, type: string, title: string, body: string, link?: string) {
+/**
+ * Record an in-app notification and attempt email/SMS delivery via the
+ * dispatcher (best-effort; respects SMTP and SMS env configuration).
+ */
+async function notify(q: any, userId: string, type: string, title: string, body: string, link?: string, dbName?: string) {
   await q.query(`INSERT INTO notifications (user_id, type, title, body, link) VALUES ($1,$2,$3,$4,$5)`, [userId, type, title, body, link ?? null]);
+  if (!dbName) return;
+  // Look up contact channels (only when a tenant context is available)
+  try {
+    const { rows } = await q.query(`SELECT email, phone FROM users WHERE id = $1`, [userId]);
+    if (rows[0] && (rows[0].email || rows[0].phone)) {
+      await deliverExternal({ email: rows[0].email, phone: rows[0].phone, title, body });
+    }
+  } catch { /* external delivery is best-effort */ }
 }
 
 // ── Teacher's messagable audience (parents of assigned classes) ────────────
@@ -88,7 +100,7 @@ router.post('/conversations', requireRole('teacher', 'admin'), ah(async (req, re
         [c.rows[0].id, p],
       );
       if (p !== auth.userId) {
-        await notify(client, p, 'message', 'New message', body.subject ?? 'You have a new message', '/messages');
+        await notify(client, p, 'message', 'New message', body.subject ?? 'You have a new message', '/messages', auth.dbName);
       }
     }
     await client.query(
@@ -132,7 +144,7 @@ router.post('/class-message', requireRole('teacher', 'admin'), ah(async (req, re
     const participantIds = [...rows.map((x: any) => x.id), auth.userId];
     for (const pid of participantIds) {
       await client.query(`INSERT INTO conversation_participants (conversation_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [c.rows[0].id, pid]);
-      if (pid !== auth.userId) await notify(client, pid, 'message', 'Class message', body.subject ?? 'New class message', '/messages');
+      if (pid !== auth.userId) await notify(client, pid, 'message', 'Class message', body.subject ?? 'New class message', '/messages', auth.dbName);
     }
     await client.query(`INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1,$2,$3)`, [c.rows[0].id, auth.userId, body.message]);
     return rows.length;
@@ -197,7 +209,7 @@ router.post('/conversations/:id/messages', ah(async (req, res) => {
       `SELECT user_id FROM conversation_participants WHERE conversation_id = $1 AND user_id <> $2`,
       [req.params.id, auth.userId],
     );
-    for (const o of others) await notify(client, o.user_id, 'message', 'New message', `${auth.user.full_name} replied`, '/messages');
+    for (const o of others) await notify(client, o.user_id, 'message', 'New message', `${auth.user.full_name} replied`, '/messages', auth.dbName);
   });
   res.status(201).json({ ok: true });
 }));
@@ -267,7 +279,7 @@ router.post('/announcements', requireRole('admin', 'teacher'), ah(async (req, re
       )).rows.map((r: any) => r.id);
     }
     for (const t of targets.filter((x) => x !== auth.userId)) {
-      await notify(client, t, 'announcement', body.title, body.body.slice(0, 160), '/announcements');
+      await notify(client, t, 'announcement', body.title, body.body.slice(0, 160), '/announcements', auth.dbName);
     }
   });
 

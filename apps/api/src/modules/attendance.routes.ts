@@ -8,6 +8,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, type AuthedRequest } from '../middleware/auth.js';
 import { ah, bad, notFound, forbidden, parseBody, audit, parseIntParam } from '../utils/http.js';
+import { deliverExternal } from '../utils/notify.js';
 import { withTenantTx } from '../db/tenant.js';
 
 const router = Router();
@@ -82,7 +83,7 @@ router.post('/', requireRole('teacher', 'admin'), ah(async (req, res) => {
       // Parent absence/late alerts
       if (r.status === 'absent' || r.status === 'late') {
         const { rows: g } = await client.query(
-          `SELECT g.user_id, s.first_name || ' ' || s.last_name AS name FROM guardian_students gs
+          `SELECT g.user_id, g.phone, g.email, s.first_name || ' ' || s.last_name AS name FROM guardian_students gs
            JOIN guardians g ON g.id = gs.guardian_id JOIN students s ON s.id = gs.student_id
            WHERE gs.student_id = $1 AND g.user_id IS NOT NULL`,
           [r.studentId],
@@ -95,6 +96,13 @@ router.post('/', requireRole('teacher', 'admin'), ah(async (req, res) => {
              `${p.name} was marked ${r.status} on ${body.date} (${body.session}).`],
           );
           alerts.push({ parentId: p.user_id, status: r.status, name: p.name });
+          // Email/SMS delivery (best-effort, after the DB write)
+          deliverExternal({
+            phone: p.phone,
+            email: p.email,
+            title: `${r.status === 'absent' ? 'Absence' : 'Late arrival'} recorded`,
+            body: `${p.name} was marked ${r.status} on ${body.date} (${body.session}) at ${auth.school.name}.`,
+          }).catch(() => undefined);
         }
       }
     }

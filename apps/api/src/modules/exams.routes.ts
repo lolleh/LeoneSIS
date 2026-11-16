@@ -400,4 +400,36 @@ router.get('/class-summary/:classId', requireRole('teacher', 'admin'), ah(async 
   res.json({ summary: rows });
 }));
 
+router.get('/subject-summary/:classId', requireRole('teacher', 'admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  if (auth.role === 'teacher') {
+    const { rows: a } = await auth.q(`SELECT 1 FROM teacher_assignments WHERE teacher_id = $1 AND class_id = $2`, [auth.userId, req.params.classId]);
+    if (!a[0]) throw forbidden('Not your class');
+  }
+  const termId = req.query.termId ? String(req.query.termId) : null;
+  const { rows } = await auth.q(
+    `WITH weighted AS (
+       SELECT r.student_id, d.subject_id, r.score * d.weight / 100.0 / NULLIF(d.max_marks,0) * 100 AS w_pct
+       FROM results r
+       JOIN assessment_definitions d ON d.id = r.assessment_id
+       JOIN students s ON s.id = r.student_id
+       WHERE s.class_id = $1 AND ($2::uuid IS NULL OR d.term_id = $2) AND r.status IN ('approved','published')
+     )
+     SELECT sub.id AS subject_id, sub.name AS subject,
+            COUNT(DISTINCT w.student_id)::int AS students,
+            ROUND(AVG(w.w_pct)::numeric, 1)::float AS avg_pct,
+            ROUND(MIN(w.w_pct)::numeric, 1)::float AS min_pct,
+            ROUND(MAX(w.w_pct)::numeric, 1)::float AS max_pct,
+            COUNT(w.w_pct) FILTER (WHERE w.w_pct >= 80)::int AS grade_a,
+            COUNT(w.w_pct) FILTER (WHERE w.w_pct >= 70 AND w.w_pct < 80)::int AS grade_b,
+            COUNT(w.w_pct) FILTER (WHERE w.w_pct >= 60 AND w.w_pct < 70)::int AS grade_c,
+            COUNT(w.w_pct) FILTER (WHERE w.w_pct >= 50 AND w.w_pct < 60)::int AS grade_d,
+            COUNT(w.w_pct) FILTER (WHERE w.w_pct < 50)::int AS grade_f
+     FROM weighted w JOIN subjects sub ON sub.id = w.subject_id
+     GROUP BY sub.id, sub.name ORDER BY avg_pct DESC`,
+    [req.params.classId, termId],
+  );
+  res.json({ subjects: rows });
+}));
+
 export default router;

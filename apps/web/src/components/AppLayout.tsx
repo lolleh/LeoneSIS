@@ -5,6 +5,7 @@ import { api } from '../api';
 import {
   LayoutDashboard, Users, UserRound, GraduationCap, BookOpen, CalendarCheck, ClipboardList,
   MessageSquare, Megaphone, Settings, LogOut, Bell, Menu, X, Building2, ListOrdered,
+  BarChart3, NotebookPen, CalendarRange, Wallet,
 } from 'lucide-react';
 
 const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
@@ -16,8 +17,12 @@ const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
     { to: '/academics', label: 'Academics', icon: BookOpen },
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/exams', label: 'Examinations', icon: ClipboardList },
+    { to: '/reports', label: 'Analytics', icon: BarChart3 },
+    { to: '/homework', label: 'Homework', icon: NotebookPen },
+    { to: '/calendar', label: 'Calendar', icon: CalendarRange },
     { to: '/library', label: 'Library', icon: BookOpen },
     { to: '/timetable', label: 'Timetable', icon: ListOrdered },
+    { to: '/fees', label: 'Fees', icon: Wallet },
     { to: '/messages', label: 'Messages', icon: MessageSquare },
     { to: '/announcements', label: 'Announcements', icon: Megaphone },
     { to: '/settings', label: 'Settings', icon: Settings },
@@ -26,6 +31,9 @@ const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/exams', label: 'Examinations', icon: ClipboardList },
+    { to: '/reports', label: 'Analytics', icon: BarChart3 },
+    { to: '/homework', label: 'Homework', icon: NotebookPen },
+    { to: '/calendar', label: 'Calendar', icon: CalendarRange },
     { to: '/library', label: 'Library', icon: BookOpen },
     { to: '/timetable', label: 'My Timetable', icon: ListOrdered },
     { to: '/messages', label: 'Messages', icon: MessageSquare },
@@ -34,7 +42,10 @@ const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
   student: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/my-results', label: 'My Results', icon: ClipboardList },
+    { to: '/my-fees', label: 'My Fees', icon: Wallet },
+    { to: '/homework', label: 'Homework', icon: NotebookPen },
     { to: '/my-attendance', label: 'My Attendance', icon: CalendarCheck },
+    { to: '/calendar', label: 'Calendar', icon: CalendarRange },
     { to: '/library', label: 'Library', icon: BookOpen },
     { to: '/timetable', label: 'Timetable', icon: ListOrdered },
     { to: '/messages', label: 'Messages', icon: MessageSquare },
@@ -43,6 +54,9 @@ const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
   parent: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/children', label: 'My Children', icon: UserRound },
+    { to: '/my-fees', label: 'School Fees', icon: Wallet },
+    { to: '/homework', label: 'Homework', icon: NotebookPen },
+    { to: '/calendar', label: 'Calendar', icon: CalendarRange },
     { to: '/library', label: 'Library', icon: BookOpen },
     { to: '/messages', label: 'Messages', icon: MessageSquare },
     { to: '/announcements', label: 'Announcements', icon: Megaphone },
@@ -88,9 +102,13 @@ export default function AppLayout() {
         className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-slate-900 text-slate-300 transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: accent }}>
-            {(session?.school.name ?? 'SL').slice(0, 2).toUpperCase()}
-          </div>
+          {session?.school.logoPath ? (
+            <img src={`/api/auth/logo/${session.school.code}`} alt="" className="h-9 w-9 rounded-xl bg-white object-contain p-0.5" />
+          ) : (
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: accent }}>
+              {(session?.school.name ?? 'SL').slice(0, 2).toUpperCase()}
+            </div>
+          )}
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold text-white">{session?.school.name}</div>
             <div className="text-[10px] text-slate-400">{session?.school.code}</div>

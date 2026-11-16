@@ -68,6 +68,7 @@ test('platform admin can register a new school → database provisioned', async 
 });
 
 let adminToken, teacherToken, parentToken, studentToken;
+let sharedTermId; // hoisted so later tests (fees) can reuse the same term
 const unique = () => Math.random().toString(36).slice(2, 8);
 
 test('school admin can log in against its own database', async () => {
@@ -194,6 +195,7 @@ test('teacher can take attendance; duplicate-safe; parent notified', async () =>
 test('teacher enters exam scores → admin approves → parent sees published results', async () => {
   const { data: terms } = await api('GET', '/academics/terms', { token: adminToken });
   const termId = terms.terms[0].id;
+  sharedTermId = termId;
   const { data: def } = await api('POST', '/exams/definitions', {
     token: adminToken, body: { termId, name: 'Test 1', type: 'test', maxMarks: 20, weight: 40, subjectId, classId }, expect: 201,
   });
@@ -318,4 +320,108 @@ test('suspended school is cut off instantly', async () => {
   });
   // restore
   await api('PATCH', `/platform/schools/${code}/status`, { token: platformToken, body: { status: 'active' } });
+});
+
+// ══════════════════════════ Fees, homework, calendar, subscriptions ══════════
+
+test('fees: structures → invoices → payment → parent sees own invoices', async () => {
+  // Fee item for the term, whole school
+  await api('POST', '/fees/fee-structures', {
+    token: adminToken, body: { name: 'Levy E2E', amount: 100, termId: sharedTermId }, expect: 201,
+  });
+  // Generate invoices for the class for the term
+  const { data: gen } = await api('POST', '/fees/invoices/generate', {
+    token: adminToken, body: { termId: sharedTermId, classId }, expect: 201,
+  });
+  assert.ok(gen.created >= 1, 'at least one invoice generated');
+  // Invoice list shows the students
+  const { data: list } = await api('GET', `/fees/invoices?termId=${sharedTermId}&classId=${classId}`, { token: adminToken, expect: 200 });
+  assert.ok(list.invoices.length >= 1);
+  // Record a full payment on the first invoice
+  const inv = list.invoices[0];
+  const { data: pay } = await api('POST', `/fees/invoices/${inv.id}/payments`, {
+    token: adminToken, body: { amount: Number(inv.amount_due), method: 'orange_money', reference: 'OM-TEST-1' }, expect: 201,
+  });
+  assert.equal(pay.invoice.status, 'paid');
+  // Parent sees only their own children's invoices
+  const { data: my } = await api('GET', '/fees/my', { token: parentToken, expect: 200 });
+  const familyNos = new Set(students.map((s) => s.admission_no));
+  for (const i of my.invoices) {
+    assert.ok(familyNos.has(i.admission_no), `parent saw invoice for a student outside the family: ${JSON.stringify(i)}`);
+  }
+  // Teacher cannot access fees admin endpoints
+  await api('GET', '/fees/summary', { token: teacherToken, expect: 403 });
+  // Collection summary maths
+  const { data: sum } = await api('GET', `/fees/summary?termId=${sharedTermId}`, { token: adminToken, expect: 200 });
+  assert.ok(sum.summary.billed >= inv.amount_due);
+  assert.ok(sum.summary.collected >= inv.amount_due);
+});
+
+test('homework: teacher scoped to assigned classes; students see their class', async () => {
+  // Teacher posts to their assigned class → OK
+  const { data: created } = await api('POST', '/homework', {
+    token: teacherToken, body: { classId, subjectId, title: 'E2E homework', dueDate: '2026-12-31' }, expect: 201,
+  });
+  assert.ok(created.homework.id);
+  // Teacher posting to an unassigned class → 403
+  const { data: all } = await api('GET', '/academics/classes', { token: adminToken });
+  const otherClass = all.classes.find((c) => c.id !== classId);
+  if (otherClass) {
+    await api('POST', '/homework', {
+      token: teacherToken, body: { classId: otherClass.id, title: 'should fail' }, expect: 403,
+    });
+  }
+  // Student sees the homework of their own class
+  const { data: studentView } = await api('GET', '/homework', { token: studentToken, expect: 200 });
+  assert.ok(studentView.homework.some((h) => h.id === created.homework.id));
+  // Teacher cannot access another school's homework list (tenant isolation)
+  // (covered by tenant isolation test above)
+});
+
+test('school calendar: admin curates, everyone can read', async () => {
+  const { data: ev } = await api('POST', '/school/calendar', {
+    token: adminToken,
+    body: { title: 'E2E Sports Day', eventType: 'event', startDate: '2026-06-15', endDate: '2026-06-16' },
+    expect: 201,
+  });
+  assert.ok(ev.event.id);
+  const { data: list } = await api('GET', '/school/calendar?from=2026-01-01&to=2026-12-31', { token: studentToken, expect: 200 });
+  assert.ok(list.events.some((e) => e.id === ev.event.id));
+  await api('DELETE', `/school/calendar/${ev.event.id}`, { token: adminToken, expect: 200 });
+  // Students cannot create events
+  await api('POST', '/school/calendar', {
+    token: studentToken, body: { title: 'nope', startDate: '2026-01-01' }, expect: 403,
+  });
+});
+
+test('subscription lifecycle: expired school loses access, reactivating restores it', async () => {
+  const code = process.env.TEST_SCHOOL_CODE;
+  await api('PATCH', `/platform/schools/${code}/subscription`, {
+    token: platformToken, body: { status: 'expired' }, expect: 200,
+  });
+  await api('GET', '/school/dashboard', { token: adminToken, expect: 403 });
+  await api('PATCH', `/platform/schools/${code}/subscription`, {
+    token: platformToken, body: { status: 'active' }, expect: 200,
+  });
+  await api('GET', '/school/dashboard', { token: adminToken, expect: 200 });
+});
+
+test('school logo upload: admin sets it, login page can fetch it publicly', async () => {
+  const form = new FormData();
+  // 1x1 transparent PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  form.append('logo', new Blob([png], { type: 'image/png' }), 'logo.png');
+  const res = await fetch(`${BASE}/school/logo`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: form,
+  });
+  assert.equal(res.status, 200);
+  const set = await res.json(); // { ok, logoPath }
+  assert.ok(set.logoPath.startsWith('logos/'));
+  // Public fetch by school code (no auth)
+  const logoRes = await fetch(`${BASE}/auth/logo/${process.env.TEST_SCHOOL_CODE}`);
+  assert.equal(logoRes.status, 200);
+  // Remove again to keep state clean
+  await api('DELETE', '/school/logo', { token: adminToken, expect: 200 });
 });

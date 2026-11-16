@@ -8,6 +8,7 @@ export default function PlatformPage() {
   const [dash, setDash] = useState<any>(null);
   const [schools, setSchools] = useState<any[] | null>(null);
   const [showRegister, setShowRegister] = useState(false);
+  const [subFor, setSubFor] = useState<any | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
 
   const load = async () => {
@@ -15,7 +16,15 @@ export default function PlatformPage() {
       api<any>('GET', '/platform/dashboard'),
       api<{ schools: any[] }>('GET', '/platform/schools'),
     ]);
-    setDash(d); setSchools(s.schools);
+    // Attach each school's latest subscription status for the table
+    const subs = await Promise.allSettled(
+      s.schools.map((sc) => api<{ subscription: any }>('GET', `/platform/schools/${sc.code}/subscription`)),
+    );
+    const enriched = s.schools.map((sc, i) => {
+      const r = subs[i] as PromiseFulfilledResult<{ subscription: any }>;
+      return { ...sc, sub_status: r.status === 'fulfilled' ? (r.value.subscription?.status ?? null) : null, sub_ends_on: r.status === 'fulfilled' ? (r.value.subscription?.ends_on ?? null) : null };
+    });
+    setDash(d); setSchools(enriched);
   };
   useEffect(() => { load().catch(() => undefined); }, []);
 
@@ -61,7 +70,7 @@ export default function PlatformPage() {
               {!schools ? <Loading /> : schools.length === 0 ? (
                 <EmptyState icon={<Building2 size={20} />} title="No schools yet" subtitle="Register the first school to provision its database." />
               ) : (
-                <Table head={['Code', 'School', 'Type', 'Level', 'District', 'Status', '']}>
+                <Table head={['Code', 'School', 'Type', 'Level', 'District', 'Status', 'Subscription', '']}>
                   {schools.map((s) => (
                     <tr key={s.id}>
                       <td className="px-5 py-3 font-mono text-xs font-bold text-blue-700">{s.code}</td>
@@ -72,10 +81,16 @@ export default function PlatformPage() {
                       <td className="px-5 py-3">
                         <Badge tone={s.status === 'active' ? 'green' : s.status === 'suspended' ? 'red' : 'slate'}>{s.status}</Badge>
                       </td>
+                      <td className="px-5 py-3">
+                        {s.sub_status ? <Badge tone={s.sub_status === 'active' ? 'green' : s.sub_status === 'expired' ? 'red' : 'amber'}>{s.sub_status}{s.sub_ends_on ? ` → ${s.sub_ends_on}` : ''}</Badge> : <Badge>none</Badge>}
+                      </td>
                       <td className="px-5 py-3 text-right">
-                        {s.status === 'active'
-                          ? <button className="text-xs font-semibold text-red-600 hover:underline" onClick={() => setStatus(s.code, 'suspended')}>Suspend</button>
-                          : <button className="text-xs font-semibold text-emerald-600 hover:underline" onClick={() => setStatus(s.code, 'active')}>Reactivate</button>}
+                        <div className="flex justify-end gap-2 text-xs">
+                          <button className="font-semibold text-slate-500 hover:text-blue-700" onClick={() => setSubFor(s)}>Subscription</button>
+                          {s.status === 'active'
+                            ? <button className="font-semibold text-red-600 hover:underline" onClick={() => setStatus(s.code, 'suspended')}>Suspend</button>
+                            : <button className="font-semibold text-emerald-600 hover:underline" onClick={() => setStatus(s.code, 'active')}>Reactivate</button>}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -87,6 +102,7 @@ export default function PlatformPage() {
       </div>
 
       {showRegister && <RegisterSchoolModal onClose={() => setShowRegister(false)} onDone={(msg) => { setShowRegister(false); setToast({ msg, tone: 'green' }); load(); }} />}
+      {subFor && <SubscriptionModal school={subFor} onClose={() => setSubFor(null)} onDone={(msg) => { setSubFor(null); setToast({ msg, tone: 'green' }); load(); }} />}
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   );
@@ -191,6 +207,69 @@ function RegisterSchoolModal({ onClose, onDone }: { onClose: () => void; onDone:
           </div>
         </form>
       )}
+    </Modal>
+  );
+}
+
+/** Manage a school's SaaS subscription lifecycle (trial/active/expired). */
+function SubscriptionModal({ school, onClose, onDone }: { school: any; onClose: () => void; onDone: (msg: string) => void }) {
+  const [sub, setSub] = useState<any | null>(null);
+  const [plans, setPlans] = useState<any[]>([]);
+  const [f, setF] = useState({ status: 'trial', endsOn: '', planId: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
+
+  useEffect(() => {
+    api<{ subscription: any; plans: any[] }>('GET', `/platform/schools/${school.code}/subscription`).then((d) => {
+      setSub(d.subscription);
+      setPlans(d.plans ?? []);
+      if (d.subscription) setF({ status: d.subscription.status, endsOn: d.subscription.ends_on ?? '', planId: d.subscription.plan_id ?? '' });
+    }).catch(() => undefined);
+  }, [school.code]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      await api('PATCH', `/platform/schools/${school.code}/subscription`, {
+        status: f.status, endsOn: f.endsOn || null, planId: f.planId || null,
+      });
+      onDone(`Subscription for ${school.name} is now ${f.status}.`);
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title={`Subscription — ${school.name}`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          {sub
+            ? <>Current: <b className="capitalize">{sub.status}</b>{sub.ends_on ? <> · ends {sub.ends_on}</> : ''}{sub.plan_name ? <> · plan {sub.plan_name}</> : ''}</>
+            : 'No subscription recorded yet. Schools without a subscription row are unaffected; an "expired" row blocks access.'}
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Status">
+            <Select value={f.status} onChange={(e) => set('status', e.target.value)}>
+              <option value="trial">Trial</option>
+              <option value="active">Active (paid)</option>
+              <option value="expired">Expired (blocks access)</option>
+            </Select>
+          </Field>
+          <Field label="Ends on"><Input type="date" value={f.endsOn} onChange={(e) => set('endsOn', e.target.value)} /></Field>
+        </div>
+        {plans.length > 0 && (
+          <Field label="Plan">
+            <Select value={f.planId} onChange={(e) => set('planId', e.target.value)}>
+              <option value="">No plan</option>
+              {plans.map((p) => <option key={p.id} value={p.id}>{p.name} — Le {p.price_monthly ?? 0}/mo · max {p.max_students ?? '∞'} students</option>)}
+            </Select>
+          </Field>
+        )}
+        {error && <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={busy}>Save subscription</Button>
+        </div>
+      </form>
     </Modal>
   );
 }

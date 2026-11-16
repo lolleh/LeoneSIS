@@ -3,8 +3,13 @@
  */
 import { Router } from 'express';
 import { z } from 'zod';
+import multer from 'multer';
+import path from 'node:path';
+import { mkdirSync } from 'node:fs';
 import { authenticate, requireRole, type AuthedRequest } from '../middleware/auth.js';
 import { ah, bad, parseBody, parseIntParam } from '../utils/http.js';
+import { cq } from '../db/central.js';
+import { config } from '../config.js';
 
 const router = Router();
 router.use(authenticate);
@@ -86,6 +91,81 @@ router.post('/timetable', requireRole('admin'), ah(async (req, res) => {
 router.delete('/timetable/:id', requireRole('admin'), ah(async (req, res) => {
   const auth = (req as AuthedRequest).auth;
   await auth.q(`DELETE FROM timetable_slots WHERE id = $1`, [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ── School calendar ────────────────────────────────────────────────────────
+router.get('/calendar', ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const from = String(req.query.from ?? '');
+  const to = String(req.query.to ?? '');
+  const { rows } = await auth.q(
+    `SELECT id, title, event_type, start_date, end_date, description
+     FROM calendar_events
+     WHERE ($1 = '' OR start_date >= $1::date) AND ($2 = '' OR COALESCE(end_date, start_date) <= $2::date)
+     ORDER BY start_date LIMIT 300`,
+    [from, to],
+  );
+  res.json({ events: rows });
+}));
+
+router.post('/calendar', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const body = parseBody(z.object({
+    title: z.string().min(2).max(120),
+    eventType: z.enum(['holiday', 'exam', 'meeting', 'event', 'deadline']).default('event'),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    description: z.string().max(1000).optional(),
+  }), req.body);
+  if (body.endDate && body.endDate < body.startDate) throw bad('End date must be on or after the start date');
+  const { rows } = await auth.q(
+    `INSERT INTO calendar_events (title, event_type, start_date, end_date, description, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+    [body.title, body.eventType, body.startDate, body.endDate ?? null, body.description ?? null, auth.userId],
+  );
+  res.status(201).json({ event: rows[0] });
+}));
+
+router.delete('/calendar/:id', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  await auth.q(`DELETE FROM calendar_events WHERE id = $1`, [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ── School logo upload ─────────────────────────────────────────────────────
+const logoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      const dir = path.join(config.uploads.dir, 'logos');
+      mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => {
+      const auth = (req as AuthedRequest).auth;
+      const ext = (path.extname(file.originalname) || '.png').toLowerCase().slice(0, 6);
+      cb(null, `${auth.schoolCode}${ext}`);
+    },
+  }),
+  limits: { fileSize: config.uploads.maxImageBytes },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed'));
+  },
+});
+
+router.post('/logo', requireRole('admin'), logoUpload.single('logo'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const file = req.file;
+  if (!file) throw bad('Attach an image file named "logo"');
+  const logoPath = `logos/${file.filename}`;
+  await cq(`UPDATE schools SET logo_path = $1, updated_at = now() WHERE id = $2`, [logoPath, auth.schoolId]);
+  res.json({ ok: true, logoPath });
+}));
+
+router.delete('/logo', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  await cq(`UPDATE schools SET logo_path = NULL, updated_at = now() WHERE id = $1`, [auth.schoolId]);
   res.json({ ok: true });
 }));
 

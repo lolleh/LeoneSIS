@@ -86,13 +86,23 @@ export const authenticate: RequestHandler = async (req, res, next) => {
       return next();
     }
     const { rows: schoolRows } = await cq(
-      `SELECT id, code, name, db_name, status, logo_path, primary_color, secondary_color, education_level
-       FROM schools WHERE code = $1`,
+      `SELECT s.id, s.code, s.name, s.db_name, s.status, s.logo_path, s.primary_color, s.secondary_color,
+              s.education_level, sub.status AS sub_status, sub.ends_on AS sub_ends_on
+       FROM schools s
+       LEFT JOIN LATERAL (
+         SELECT status, ends_on FROM school_subscriptions
+         WHERE school_id = s.id ORDER BY created_at DESC LIMIT 1
+       ) sub ON true
+       WHERE s.code = $1`,
       [payload.school],
     );
     const school = schoolRows[0];
     if (!school) throw unauthorized('School not found');
     if (school.status !== 'active') throw forbidden(`Your school account is currently ${school.status}. Contact platform support.`);
+    // SaaS subscription enforcement: an expired subscription blocks access.
+    if (school.sub_status === 'expired') {
+      throw forbidden('Your school subscription has expired. Contact platform support to renew.');
+    }
 
     // Re-verify the user against the tenant DB (status changes apply instantly).
     const { rows: userRows } = await tenantQuery(school.db_name, `SELECT id, username, email, role, full_name, status FROM users WHERE id = $1`, [payload.sub]);

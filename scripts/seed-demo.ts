@@ -164,6 +164,45 @@ async function main() {
     }
   }
 
+  console.log('Seeding fees, homework and calendar…');
+  await q(
+    `INSERT INTO fee_structures (name, amount, term_id, class_id) VALUES ('Tuition', 500.00, $1, NULL)`,
+    [terms[0]],
+  );
+  await q(
+    `INSERT INTO fee_structures (name, amount, term_id, class_id) VALUES ('Sports levy', 50.00, $1, $2)`,
+    [terms[0], classes['JSS 1']],
+  );
+  // Invoice the demo class, then pay one invoice in full
+  const inv = (await q(
+    `INSERT INTO invoices (student_id, term_id, amount_due)
+     SELECT s.id, $1, 550 FROM students s WHERE s.class_id = $2 AND s.status = 'active'
+     RETURNING id, student_id`,
+    [terms[0], classes['JSS 1']],
+  )).rows as Array<{ id: string }>;
+  if (inv[0]) {
+    await q(
+      `INSERT INTO payments (invoice_id, amount, method, reference, recorded_by)
+       VALUES ($1, 550, 'orange_money', 'OM-88231', (SELECT id FROM users WHERE username = 'demo_admin'))`,
+      [inv[0].id],
+    );
+    await q(`UPDATE invoices SET amount_paid = 550, status = 'paid' WHERE id = $1`, [inv[0].id]);
+  }
+  await q(
+    `INSERT INTO homework (class_id, subject_id, teacher_id, title, description, due_date)
+     VALUES ($1, (SELECT id FROM subjects WHERE code = 'ENG'), $2, 'Essay: My favourite place in Freetown',
+             'Write one page describing your favourite place. Remember to use describing words.', CURRENT_DATE + 7)`,
+    [classes['JSS 1'], teacherId],
+  );
+  const adminId = (await q(`SELECT id FROM users WHERE username = 'demo_admin'`)).rows[0].id;
+  await q(
+    `INSERT INTO calendar_events (title, event_type, start_date, end_date, description, created_by) VALUES
+     ('Mid-term break','holiday', CURRENT_DATE + 20, CURRENT_DATE + 24, 'School resumes the following Monday.', $1),
+     ('Parent-teacher meeting','meeting', CURRENT_DATE + 10, NULL, 'Hall A, 4:00 PM. Attendance strongly encouraged.', $1),
+     ('Term 1 examinations begin','exam', CURRENT_DATE + 40, CURRENT_DATE + 47, NULL, $1)`,
+    [adminId],
+  );
+
   await q(
     `INSERT INTO announcements (title, body, audience, created_by)
      VALUES ('Welcome to the new term','School resumes on 14 September. Please ensure all fees are settled before the second week.','all',$1)`,

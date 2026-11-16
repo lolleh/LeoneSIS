@@ -186,6 +186,61 @@ router.patch('/schools/:code/status', ah(async (req, res) => {
   res.json({ ok: true, message: `School ${school.name} is now ${body.status}.` });
 }));
 
+// ── Subscriptions (SaaS billing lifecycle) ─────────────────────────────────
+router.get('/schools/:code/subscription', ah(async (req, res) => {
+  const { rows: schoolRows } = await cq(`SELECT id, code, name FROM schools WHERE code = $1`, [req.params.code]);
+  const school = schoolRows[0];
+  if (!school) throw notFound('School not found');
+  const { rows } = await cq(
+    `SELECT sub.id, sub.status, sub.starts_on, sub.ends_on, p.name AS plan_name,
+            p.price_monthly, p.currency, p.max_students, p.max_users
+     FROM school_subscriptions sub
+     LEFT JOIN subscription_plans p ON p.id = sub.plan_id
+     WHERE sub.school_id = $1 ORDER BY sub.created_at DESC LIMIT 1`,
+    [school.id],
+  );
+  const { rows: plans } = await cq(
+    `SELECT id, name, max_students, max_users, price_monthly, currency FROM subscription_plans WHERE is_active ORDER BY price_monthly`,
+  );
+  res.json({ subscription: rows[0] ?? null, plans });
+}));
+
+router.patch('/schools/:code/subscription', ah(async (req, res) => {
+  const body = parseBody(z.object({
+    status: z.enum(['trial', 'active', 'expired']),
+    endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    planId: z.string().uuid().nullable().optional(),
+  }), req.body);
+  const { rows: schoolRows } = await cq(`SELECT id, name FROM schools WHERE code = $1`, [req.params.code]);
+  const school = schoolRows[0];
+  if (!school) throw notFound('School not found');
+  await cq(
+    `INSERT INTO school_subscriptions (school_id, plan_id, status, starts_on, ends_on)
+     VALUES ($1, $2, $3, CURRENT_DATE, $4)`,
+    [school.id, body.planId ?? null, body.status, body.endsOn ?? null],
+  );
+  await platformAudit(`subscription_${body.status}`, null, 'school', req.params.code,
+    { endsOn: body.endsOn ?? null }, req.ip);
+  res.json({ ok: true, message: `Subscription for ${school.name} set to ${body.status}.` });
+}));
+
+// ── Subscription plans ─────────────────────────────────────────────────────
+router.post('/plans', ah(async (req, res) => {
+  const body = parseBody(z.object({
+    name: z.string().min(2).max(60),
+    maxStudents: z.number().int().positive().nullable().optional(),
+    maxUsers: z.number().int().positive().nullable().optional(),
+    priceMonthly: z.number().nonnegative().nullable().optional(),
+    currency: z.string().max(8).default('SLE'),
+  }), req.body);
+  const { rows } = await cq(
+    `INSERT INTO subscription_plans (name, max_students, max_users, price_monthly, currency)
+     VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+    [body.name, body.maxStudents ?? null, body.maxUsers ?? null, body.priceMonthly ?? null, body.currency],
+  );
+  res.status(201).json({ plan: rows[0] });
+}));
+
 // ── Platform audit log ─────────────────────────────────────────────────────
 router.get('/audit-logs', ah(async (req, res) => {
   const limit = Math.min(Number(req.query.limit ?? 100) || 100, 500);

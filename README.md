@@ -48,9 +48,15 @@ NPSE/BECE/WASSCE exam types, national districts/regions, and WAEC-style grading.
 - **Examinations** — weighted assessment definitions, draft → submit → approve → publish workflow, report cards with class ranking, editable WAEC-style grade boundaries
 - **Library** — PDF upload (max 30 MB), in-browser PDF.js reader, download permissions, tenant-scoped file storage
 - **Messaging** — teacher↔parent conversations, whole-class broadcast to parents/students, announcements, in-app notifications
+- **Fees** — fee structures (school-wide or per class), term invoice generation, payment recording (cash / Orange Money / Afrimoney / bank / cheque), collection summary, parent & student fee visibility
+- **Homework** — teachers post assignments to their assigned classes with due dates; students and parents see their own; students with portal accounts are notified
+- **School calendar** — holidays, exams, meetings and deadlines with a year-grouped view; admins curate
+- **Analytics** — per-class ranking and per-subject performance (averages, WAEC-style grade distribution) over approved results
+- **Branding** — school logo upload shown on the login page and sidebar (publicly fetchable by school code)
+- **Subscriptions** — platform admins manage trial/active/expired lifecycles per school; expiry blocks access instantly
 - **Dashboards** — role-specific (admin charts, teacher to-dos, student summary, parent per-child cards)
 - **Timetable** — weekly grid with teacher double-booking prevention
-- **Settings** — school branding (colours), Sierra Leone regional defaults, feature toggles
+- **Settings** — school branding (colours, logo), Sierra Leone regional defaults, feature toggles
 
 ---
 
@@ -99,10 +105,12 @@ from `platform_users` and restart the API.
 PLATFORM_PASS='<platform-admin-password>' npm test
 ```
 
-15 end-to-end tests cover: provisioning, school-scoped authentication, RBAC,
+20 end-to-end tests cover: provisioning, school-scoped authentication, RBAC,
 tenant isolation across databases, duplicate attendance protection, the full
-exam approval workflow, parent/child data isolation, messaging, library streaming
-and instant suspension cutoff.
+exam approval workflow, parent/child data isolation, messaging, library streaming,
+instant suspension cutoff, the fees workflow (structures → invoices → payments →
+parent visibility), homework scoping, the school calendar, subscription expiry
+enforcement and public logo serving.
 
 ---
 
@@ -137,6 +145,58 @@ first school — its database is created and migrated automatically.
 | `UPLOAD_DIR`          | `./data/uploads`   | library PDFs / photos (mount a volume) |
 | `WEB_DIST_DIR`        | *(unset)*          | set to serve the built SPA from the API|
 
+### Notifications (email / SMS)
+
+In-app notifications are always written. External delivery activates when the
+corresponding environment variables are set, and is always best-effort
+(a delivery failure never breaks the triggering request):
+
+| Variable      | Notes                                                              |
+| ------------- | ------------------------------------------------------------------ |
+| `SMTP_HOST`   | SMTP server host — when set, messages also go out by email         |
+| `SMTP_PORT`   | default `587` (use `465` for implicit TLS)                         |
+| `SMTP_USER` / `SMTP_PASS` | SMTP credentials (omit for no-auth relays)             |
+| `SMTP_FROM`   | From header, e.g. `Sierra Leone SIS <no-reply@yourschool.sl>`      |
+| `SMS_API_URL` | HTTP SMS gateway endpoint — when set, messages also go out by SMS  |
+| `SMS_API_KEY` | Sent as `Authorization: Bearer <key>`                              |
+| `SMS_SENDER_ID` | Sender name, default `SIS`                                       |
+
+The SMS gateway integration is generic: it POSTs JSON `{to, message, sender}` to
+`SMS_API_URL`, which matches most Sierra Leonean gateway providers (Africell,
+Orange SL resellers) or an adapter you host yourself.
+
+### HTTPS / reverse proxy (nginx)
+
+The API serves the SPA and listens on plain HTTP; terminate TLS at the proxy:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name sis.yourschool.sl;
+    ssl_certificate     /etc/letsencrypt/live/sis.yourschool.sl/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/sis.yourschool.sl/privkey.pem;
+
+    client_max_body_size 25m;   # library PDF uploads
+
+    location / {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+The API trusts `X-Forwarded-Proto`, so rate limiting and cookie `secure` flags
+keep working behind the proxy. For Caddy the equivalent is a two-liner:
+
+```
+sis.yourschool.sl {
+    reverse_proxy 127.0.0.1:4000
+    request_body { max_size 25MB }
+}
+```
+
 ### Backups
 
 Each school database is an ordinary PostgreSQL database. Recommended schedule:
@@ -161,3 +221,7 @@ Also back up the uploads volume (`data/uploads`) — it holds library PDFs and p
 - Tenant resolution never trusts client input: the school is embedded in the signed
   JWT and re-validated against the central database on every request.
 - Suspended schools are cut off instantly (status checked per request).
+- An expired SaaS subscription blocks school access the same way.
+- Admin password resets and suspensions revoke all of the user's refresh sessions.
+- Route-level code splitting keeps the initial web bundle small (~200 KB gzipped
+  total for the shell; each page loads on demand).

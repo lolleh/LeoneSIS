@@ -79,6 +79,7 @@ export default function SettingsPage() {
               <Field label="Contact phone"><Input value={settings.contact_phone ?? ''} onChange={(e) => set('contact_phone', e.target.value)} placeholder="+232 ..." /></Field>
               <Field label="Contact email"><Input value={settings.contact_email ?? ''} onChange={(e) => set('contact_email', e.target.value)} /></Field>
             </div>
+            <LogoSection />
           </div>
         </Card>
 
@@ -113,6 +114,59 @@ export default function SettingsPage() {
 
       <div className="flex justify-end">
         <Button onClick={save} loading={busy}><Save size={15} /> Save settings</Button>
+      </div>
+      {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
+    </div>
+  );
+}
+
+function LogoSection() {
+  const { session, refreshSession } = useAuth();
+  const [logoPath, setLogoPath] = useState<string | null>(session?.school.logoPath ?? null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
+  const code = session?.school.code;
+
+  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = (e.target as any).files?.[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append('logo', file);
+      const r = await api<any>('POST', '/school/logo', form);
+      setLogoPath(r.logoPath);
+      setToast({ msg: 'Logo updated — it now appears on the login page.', tone: 'green' });
+      refreshSession();
+    } catch (e: any) { setToast({ msg: e.message, tone: 'red' }); } finally { setBusy(false); }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api('DELETE', '/school/logo');
+      setLogoPath(null);
+      setToast({ msg: 'Logo removed', tone: 'green' });
+      refreshSession();
+    } catch (e: any) { setToast({ msg: e.message, tone: 'red' }); } finally { setBusy(false); }
+  };
+
+  return (
+    <div>
+      <span className="mb-1.5 block text-xs font-semibold text-slate-600">School logo</span>
+      <div className="flex items-center gap-3">
+        {logoPath ? (
+          <img src={`/api/auth/logo/${code}`} alt="School logo" className="h-14 w-14 rounded-xl bg-white object-contain ring-1 ring-slate-200" />
+        ) : (
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><Palette size={18} /></div>
+        )}
+        <label className={`cursor-pointer rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 ${busy ? 'opacity-50' : ''}`}>
+          {logoPath ? 'Replace' : 'Upload logo'}
+          <input type="file" accept="image/*" className="hidden" onChange={upload} disabled={busy} />
+        </label>
+        {logoPath && !busy && (
+          <button className="text-xs font-semibold text-red-600 hover:underline" onClick={remove}>Remove</button>
+        )}
       </div>
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>

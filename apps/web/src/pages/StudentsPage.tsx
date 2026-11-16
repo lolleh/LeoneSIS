@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Loading, Modal, Select, Table, Textarea, Toast } from '../components/ui';
-import { GraduationCap, Plus, Search, Upload, ArrowRightLeft } from 'lucide-react';
+import { GraduationCap, Plus, Search, Upload, ArrowRightLeft, ArrowUpRight } from 'lucide-react';
 
 interface ClassOpt { id: string; name: string; streams: { id: string; name: string }[] }
 
@@ -13,6 +13,7 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [showRegister, setShowRegister] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showPromote, setShowPromote] = useState(false);
   const [detail, setDetail] = useState<any | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
 
@@ -47,6 +48,7 @@ export default function StudentsPage() {
           <p className="text-sm text-slate-500">Register, search, transfer and promote students.</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setShowPromote(true)}><ArrowUpRight size={15} /> Promote class</Button>
           <Button variant="secondary" onClick={() => setShowImport(true)}><Upload size={15} /> Import CSV</Button>
           <Button onClick={() => setShowRegister(true)}><Plus size={15} /> Register Student</Button>
         </div>
@@ -86,6 +88,7 @@ export default function StudentsPage() {
 
       {showRegister && <RegisterModal classes={classes} onClose={() => setShowRegister(false)} onDone={(msg) => { setShowRegister(false); setToast({ msg, tone: 'green' }); load(); }} />}
       {showImport && <ImportModal onClose={() => setShowImport(false)} onDone={(msg) => { setShowImport(false); setToast({ msg, tone: 'green' }); load(); }} />}
+      {showPromote && <PromoteClassModal classes={classes} onClose={() => setShowPromote(false)} onDone={(msg) => { setShowPromote(false); setToast({ msg, tone: 'green' }); load(); }} />}
       {detail && <StudentDetailModal student={detail} classes={classes} onClose={() => setDetail(null)} onMoved={() => { setDetail(null); setToast({ msg: 'Student moved', tone: 'green' }); load(); }} />}
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
@@ -296,5 +299,50 @@ function Row({ k, v }: { k: string; v: any }) {
       <span className="text-xs text-slate-500">{k}</span>
       <span className="text-right text-xs font-medium text-slate-800">{v}</span>
     </div>
+  );
+}
+
+/** Bulk promotion: move all active students of a class to its configured next class. */
+function PromoteClassModal({ classes, onClose, onDone }: { classes: ClassOpt[]; onClose: () => void; onDone: (msg: string) => void }) {
+  const [classId, setClassId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const selected = (classes as any[]).find((c) => c.id === classId);
+  const next = selected?.next_class_name ?? selected?.nextClass?.name ?? null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const r = await api<{ promoted: number }>('POST', '/students/promote', { classId });
+      onDone(r.promoted ? `${r.promoted} student(s) promoted.` : 'No active students to promote in that class.');
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title="Promote a whole class" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-xs text-slate-500">
+          Moves every active student of the selected class to its configured <b>next class</b>
+          (set under Academics → Classes). The selected class keeps its students if no next class is configured.
+        </p>
+        <Field label="Class to promote" required>
+          <Select value={classId} onChange={(e) => setClassId(e.target.value)} required>
+            <option value="">Select class…</option>
+            {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </Select>
+        </Field>
+        {classId && (
+          <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
+            {selected?.name} → <b>{next ?? 'no next class configured'}</b>
+            {next && selected?.student_count !== undefined && <> · {selected.student_count} active student(s)</>}
+          </div>
+        )}
+        {error && <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={busy} disabled={!classId}>Promote class</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

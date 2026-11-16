@@ -5,6 +5,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
+import path from 'node:path';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { cq } from '../db/central.js';
@@ -37,6 +38,18 @@ router.get('/schools', ah(async (_req, res) => {
 // ── Public: platform branding for the login page ───────────────────────────
 router.get('/branding', ah(async (_req, res) => {
   res.json({ name: config.platform.name, tagline: config.platform.tagline });
+}));
+
+// ── Public: school logo image (referenced from the central registry) ───────
+router.get('/logo/:code', ah(async (req, res) => {
+  const { rows } = await cq(`SELECT logo_path FROM schools WHERE code = $1`, [req.params.code.toUpperCase()]);
+  const logoPath: string | null = rows[0]?.logo_path ?? null;
+  if (!logoPath) return res.status(404).json({ error: 'No logo' });
+  // logo_path is server-generated ("logos/<code>.<ext>"); basename prevents traversal.
+  const file = path.join(config.uploads.dir, 'logos', path.basename(logoPath));
+  res.sendFile(file, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: 'No logo' });
+  });
 }));
 
 // ── Login ───────────────────────────────────────────────────────────────────

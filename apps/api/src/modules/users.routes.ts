@@ -95,6 +95,11 @@ router.patch('/:id', ah(async (req, res) => {
     [body.fullName ?? null, body.email ?? null, body.phone ?? null, body.status ?? null, hash, req.params.id],
   );
   if (!rows[0]) throw notFound('User not found');
+  // Session revocation: a password change kills all existing refresh sessions
+  // and any lingering notifications-relevant tokens for that user.
+  if (body.password || body.status === 'suspended') {
+    await auth.q(`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [req.params.id]);
+  }
   await audit(auth.q, auth.userId, body.password ? 'user_password_reset' : 'user_updated', 'user', req.params.id,
     { fields: Object.keys(body).filter((k) => k !== 'password') }, req.ip);
   res.json({ user: rows[0] });

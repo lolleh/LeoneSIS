@@ -109,7 +109,7 @@ export default function LoginPage() {
           <div className="mb-8 text-center lg:text-left">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg lg:mx-0" style={{ backgroundColor: accent }}>
               {selected?.logo_path
-                ? <img src={`/api/library/...`} alt="" className="hidden" />
+                ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full rounded-2xl bg-white object-contain p-1" />
                 : <GraduationCap size={28} />}
             </div>
             <h2 className="text-2xl font-bold text-slate-900">Sign in</h2>

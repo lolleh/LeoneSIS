@@ -20,6 +20,8 @@ import examsRoutes from './modules/exams.routes.js';
 import libraryRoutes from './modules/library.routes.js';
 import commsRoutes from './modules/comms.routes.js';
 import schoolRoutes from './modules/school.routes.js';
+import feesRoutes from './modules/fees.routes.js';
+import homeworkRoutes from './modules/homework.routes.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -50,6 +52,8 @@ export function createApp(): express.Express {
   app.use('/api/library', libraryRoutes);
   app.use('/api/comms', commsRoutes);
   app.use('/api/school', schoolRoutes);
+  app.use('/api/fees', feesRoutes);
+  app.use('/api/homework', homeworkRoutes);
 
   // Serve the built web app (single-container deployment).
   // WEB_DIST_DIR points at apps/web/dist; non-/api routes fall back to index.html
