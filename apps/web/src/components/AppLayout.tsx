@@ -176,7 +176,7 @@ export default function AppLayout() {
                 className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-100"
               >
                 <div className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: accent }}>
-                  {session?.user.fullName.split(' ').map((p) => p[0]).slice(0, 2).join('')}
+                  {(session?.user.fullName ?? session?.user.username ?? '?').split(' ').map((p) => p[0]).slice(0, 2).join('')}
                 </div>
                 <div className="hidden text-left md:block">
                   <div className="text-xs font-semibold text-slate-800">{session?.user.fullName}</div>

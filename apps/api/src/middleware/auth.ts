@@ -31,7 +31,7 @@ export interface AuthedRequest extends Request {
     dbName: string;
     schoolId: string;
     user: {
-      id: string; full_name: string; role: string; username: string; email: string | null; photo?: string | null;
+      id: string; full_name: string; fullName: string; role: string; username: string; email: string | null; photo?: string | null;
     };
     school: {
       code: string; name: string; logo_path: string | null; primary_color: string; secondary_color: string;
@@ -79,7 +79,7 @@ export const authenticate: RequestHandler = async (req, res, next) => {
         schoolCode: '__platform__',
         dbName: '',
         schoolId: '',
-        user: { id: puser.id, full_name: puser.full_name, role: puser.role, username: puser.username, email: puser.email },
+        user: { id: puser.id, full_name: puser.full_name, fullName: puser.full_name, role: puser.role, username: puser.username, email: puser.email },
         school: { code: '__platform__', name: 'Platform Administration', logo_path: null, primary_color: '#0f172a', secondary_color: '#0ea5e9', status: 'active', education_level: 'combined' },
         q: (sql, params = []) => cq(sql, params) as any,
       };
@@ -116,7 +116,8 @@ export const authenticate: RequestHandler = async (req, res, next) => {
       schoolCode: school.code,
       dbName: school.db_name,
       schoolId: school.id,
-      user,
+      // Normalise camelCase for the frontend while keeping the raw row fields.
+      user: { ...user, fullName: user.full_name },
       school,
       q: (sql, params = []) => tenantQuery(school.db_name, sql, params) as any,
     };

@@ -21,7 +21,7 @@ export default function DashboardPage() {
 
   if (err) return <Card className="p-6 text-sm text-red-600">{err}</Card>;
   if (!data) return <Loading />;
-  const firstName = session?.user.fullName.split(' ')[0];
+  const firstName = (session?.user.fullName ?? session?.user.username ?? '').split(' ')[0];
 
   // ── ADMIN ──
   if (data.role === 'admin') {

@@ -9,6 +9,12 @@ interface AuthState {
   refreshSession: () => Promise<void>;
 }
 
+/** Normalise the /auth/me payload: guarantee user.fullName exists (snake_case fallback). */
+function normalizeSession(me: any): Session {
+  const user = { ...me.user, fullName: me.user.fullName ?? me.user.full_name ?? me.user.username ?? '?' };
+  return { ...me, user, role: me.role } as Session;
+}
+
 const AuthCtx = createContext<AuthState>(null as any);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -18,8 +24,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = async () => {
     if (!getAccessToken()) { setSession(null); setLoading(false); return; }
     try {
-      const me = await api<Session & { role: string }>('/auth/me', 'GET');
-      setSession({ ...me, user: { ...me.user, role: me.role } } as any);
+      const me = await api<any>('GET', '/auth/me');
+      setSession(normalizeSession(me));
     } catch {
       setSession(null);
     }
@@ -34,8 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (school: string, identifier: string, password: string) => {
     const res = await api<any>('POST', '/auth/login', { school, identifier, password });
     setTokens(res.accessToken, res.refreshToken);
-    const me = await api<Session & { role: string }>('GET', '/auth/me');
-    const s = { ...me, user: { ...me.user, role: me.role } } as any as Session;
+    const me = await api<any>('GET', '/auth/me');
+    const s = normalizeSession(me);
     setSession(s);
     return s;
   };
