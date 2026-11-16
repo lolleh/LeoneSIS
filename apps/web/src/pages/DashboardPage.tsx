@@ -1,0 +1,282 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { useAuth } from '../auth';
+import { Card, CardHeader, Loading, StatCard, Badge, EmptyState } from '../components/ui';
+import {
+  Users, GraduationCap, UserRound, CalendarCheck, ClipboardList, BookOpen, AlertTriangle, CheckCircle2, Clock,
+} from 'lucide-react';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from 'recharts';
+
+const COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed'];
+
+export default function DashboardPage() {
+  const { session } = useAuth();
+  const role = session?.user.role;
+  const [data, setData] = useState<any>(null);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    api('GET', '/school/dashboard').then(setData).catch((e) => setErr(e.message));
+  }, []);
+
+  if (err) return <Card className="p-6 text-sm text-red-600">{err}</Card>;
+  if (!data) return <Loading />;
+  const firstName = session?.user.fullName.split(' ')[0];
+
+  // ── ADMIN ──
+  if (data.role === 'admin') {
+    const attToday = Object.fromEntries(data.attendanceToday.map((r: any) => [r.status, r.n]));
+    const trend = data.attendanceTrend.map((r: any) => ({ day: new Date(r.d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), pct: Number(r.pct) }));
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Good day, {firstName}</h1>
+          <p className="text-sm text-slate-500">Here's what's happening at your school today.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard label="Active Students" value={data.totals.students} icon={<GraduationCap size={20} />} />
+          <StatCard label="Teachers" value={data.totals.teachers} icon={<Users size={20} />} accent="bg-emerald-50 text-emerald-700" />
+          <StatCard label="Parents / Guardians" value={data.totals.parents} icon={<UserRound size={20} />} accent="bg-violet-50 text-violet-700" />
+          <StatCard label="Classes" value={data.totals.classes} icon={<BookOpen size={20} />} accent="bg-amber-50 text-amber-700" />
+        </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Attendance trend" subtitle="Present rate, last 30 days" />
+            <div className="h-56 px-4 pb-4">
+              {trend.length ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="day" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} unit="%" />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="pct" stroke="#2563eb" strokeWidth={2.5} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : <EmptyState title="No attendance data yet" />}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Today's attendance" />
+            <div className="h-56 px-4 pb-4">
+              {data.attendanceToday.length ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={data.attendanceToday.map((r: any) => ({ name: r.status, value: r.n }))} dataKey="value" innerRadius={45} outerRadius={70}>
+                      {data.attendanceToday.map((_: any, i: number) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
+                    </Pie>
+                    <Legend />
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : <EmptyState icon={<CalendarCheck size={20} />} title="Attendance not taken today" />}
+            </div>
+          </Card>
+        </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Enrolment by class" />
+            <div className="h-56 px-4 pb-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.enrolmentByClass}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="n" fill="#2563eb" radius={[6, 6, 0, 0]} name="Students" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Alerts" />
+            <div className="space-y-3 px-5 pb-5">
+              <div className="flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3">
+                <Clock size={18} className="text-amber-600" />
+                <div><div className="text-sm font-semibold text-amber-800">{attToday['late'] ?? 0} late today</div></div>
+              </div>
+              <div className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3">
+                <AlertTriangle size={18} className="text-red-600" />
+                <div><div className="text-sm font-semibold text-red-800">{attToday['absent'] ?? 0} absent today</div></div>
+              </div>
+              <div className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-3">
+                <ClipboardList size={18} className="text-blue-600" />
+                <div><div className="text-sm font-semibold text-blue-800">{data.pendingResults} result submissions pending review</div></div>
+              </div>
+              {data.announcements.slice(0, 3).map((a: any) => (
+                <div key={a.id} className="rounded-xl bg-slate-50 px-4 py-3">
+                  <div className="text-xs font-semibold text-slate-700">{a.title}</div>
+                  <div className="text-[10px] text-slate-400">{new Date(a.created_at).toLocaleDateString()}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  // ── TEACHER ──
+  if (data.role === 'teacher') {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Hello, {firstName}</h1>
+          <p className="text-sm text-slate-500">Your classes and tasks for today.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard label="Classes assigned" value={data.assignments.length} icon={<BookOpen size={20} />} />
+          <StatCard label="Attendance pending today" value={data.attendancePending.length} icon={<CalendarCheck size={20} />} accent="bg-amber-50 text-amber-700" />
+          <StatCard label="Draft results" value={data.draftResults} icon={<ClipboardList size={20} />} accent="bg-violet-50 text-violet-700" />
+          <StatCard label="Recent conversations" value={data.recentConversations} icon={<ClipboardList size={20} />} accent="bg-emerald-50 text-emerald-700" />
+        </div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="My classes & subjects" />
+            <div className="divide-y divide-slate-100 px-5 pb-4">
+              {data.assignments.length === 0 && <EmptyState title="No class assignments yet" subtitle="Ask your administrator to assign you to classes." />}
+              {data.assignments.map((a: any) => (
+                <div key={a.id} className="flex items-center justify-between py-2.5">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-800">{a.class_name}</div>
+                    <div className="text-xs text-slate-500">{a.subject_name ?? '—'}</div>
+                  </div>
+                  {a.is_class_teacher && <Badge tone="blue">Class Teacher</Badge>}
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Attendance pending" subtitle="Classes not yet marked today" />
+            <div className="divide-y divide-slate-100 px-5 pb-4">
+              {data.attendancePending.length === 0 && <EmptyState icon={<CheckCircle2 size={20} />} title="All done for today" />}
+              {data.attendancePending.map((c: any) => (
+                <div key={c.id} className="flex items-center justify-between py-2.5">
+                  <div className="text-sm font-semibold text-slate-800">{c.name}</div>
+                  <Badge tone="amber">{c.students} students</Badge>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  // ── STUDENT ──
+  if (data.role === 'student') {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Hi, {firstName}</h1>
+          <p className="text-sm text-slate-500">Your school day at a glance.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard label="Attendance" value={data.attendance.pct !== null ? `${data.attendance.pct}%` : '—'} icon={<CalendarCheck size={20} />} accent="bg-emerald-50 text-emerald-700" />
+          <StatCard label="Present days" value={data.attendance.counts.find((c: any) => c.status === 'present')?.n ?? 0} icon={<CheckCircle2 size={20} />} />
+          <StatCard label="Absent days" value={data.attendance.counts.find((c: any) => c.status === 'absent')?.n ?? 0} icon={<AlertTriangle size={20} />} accent="bg-red-50 text-red-700" />
+          <StatCard label="Late days" value={data.attendance.counts.find((c: any) => c.status === 'late')?.n ?? 0} icon={<Clock size={20} />} accent="bg-amber-50 text-amber-700" />
+        </div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Latest grades" />
+            <div className="divide-y divide-slate-100 px-5 pb-4">
+              {data.recentGrades.length === 0 && <EmptyState title="No published results yet" />}
+              {data.recentGrades.map((g: any, i: number) => (
+                <div key={i} className="flex items-center justify-between py-2.5">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-800">{g.subject ?? g.name}</div>
+                    <div className="text-xs text-slate-500">{g.name}</div>
+                  </div>
+                  <div className="text-sm font-bold text-slate-900">{g.score ?? '—'} / {g.max_marks}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Announcements" />
+            <div className="divide-y divide-slate-100 px-5 pb-4">
+              {data.announcements.length === 0 && <EmptyState title="No announcements" />}
+              {data.announcements.map((a: any) => (
+                <div key={a.id} className="py-2.5">
+                  <div className="text-sm font-semibold text-slate-800">{a.title}</div>
+                  <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{a.body}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+        <Card>
+          <CardHeader title="My timetable" />
+          <TimetableGrid slots={data.timetable} />
+        </Card>
+      </div>
+    );
+  }
+
+  // ── PARENT ──
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-xl font-bold text-slate-900">Welcome, {firstName}</h1>
+        <p className="text-sm text-slate-500">Monitor your children's school life.</p>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {data.children.length === 0 && <Card className="lg:col-span-2"><EmptyState icon={<UserRound size={20} />} title="No children linked yet" subtitle="Contact the school office to link your children." /></Card>}
+        {data.children.map((c: any) => (
+          <Card key={c.id} className="p-5">
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700">
+                {c.first_name[0]}{c.last_name[0]}
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900">{c.first_name} {c.last_name}</div>
+                <div className="text-xs text-slate-500">{c.class_name ?? '—'} · {c.admission_no}</div>
+              </div>
+              <div className="ml-auto text-right">
+                <div className="text-lg font-bold text-emerald-600">{c.attendance.pct !== null ? `${c.attendance.pct}%` : '—'}</div>
+                <div className="text-[10px] text-slate-400">attendance</div>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              {c.recentGrades.length === 0 && <div className="text-xs text-slate-400">No published grades yet.</div>}
+              {c.recentGrades.slice(0, 3).map((g: any, i: number) => (
+                <div key={i} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                  <span className="font-medium text-slate-700">{g.subject ?? g.name}</span>
+                  <span className="font-bold text-slate-900">{g.score ?? '—'}/{g.max_marks}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TimetableGrid({ slots }: { slots: any[] }) {
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  if (!slots.length) return <EmptyState icon={<BookOpen size={20} />} title="No timetable published yet" />;
+  return (
+    <div className="overflow-x-auto px-5 pb-5">
+      <div className="grid min-w-[720px] grid-cols-5 gap-2">
+        {days.map((d, di) => (
+          <div key={d}>
+            <div className="mb-2 text-center text-xs font-bold text-slate-600">{d}</div>
+            <div className="space-y-2">
+              {slots.filter((s) => s.day_of_week === di + 1).map((s: any, i: number) => (
+                <div key={i} className="rounded-xl bg-blue-50 px-3 py-2 ring-1 ring-blue-100">
+                  <div className="text-xs font-semibold text-blue-800">{s.subject ?? s.subject_name ?? '—'}</div>
+                  <div className="text-[10px] text-blue-600">{s.start_time?.slice(0, 5)}–{s.end_time?.slice(0, 5)} {s.room ? `· ${s.room}` : ''}</div>
+                </div>
+              ))}
+              {slots.filter((s) => s.day_of_week === di + 1).length === 0 && (
+                <div className="rounded-xl bg-slate-50 py-4 text-center text-[10px] text-slate-400">—</div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

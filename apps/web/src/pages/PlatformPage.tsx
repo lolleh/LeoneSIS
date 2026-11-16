@@ -1,0 +1,196 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Loading, Modal, Select, StatCard, Table, Toast } from '../components/ui';
+import { Building2, GraduationCap, Users, LogOut, Plus, ShieldCheck } from 'lucide-react';
+
+/** Platform super-admin console: register schools, monitor, suspend/reactivate. */
+export default function PlatformPage() {
+  const [dash, setDash] = useState<any>(null);
+  const [schools, setSchools] = useState<any[] | null>(null);
+  const [showRegister, setShowRegister] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
+
+  const load = async () => {
+    const [d, s] = await Promise.all([
+      api<any>('GET', '/platform/dashboard'),
+      api<{ schools: any[] }>('GET', '/platform/schools'),
+    ]);
+    setDash(d); setSchools(s.schools);
+  };
+  useEffect(() => { load().catch(() => undefined); }, []);
+
+  const setStatus = async (code: string, status: string) => {
+    try {
+      await api('PATCH', `/platform/schools/${code}/status`, { status });
+      setToast({ msg: `School ${code} is now ${status}`, tone: 'green' });
+      load();
+    } catch (e: any) { setToast({ msg: e.message, tone: 'red' }); }
+  };
+
+  const logout = async () => {
+    const { setTokens } = await import('../api');
+    setTokens(null, null);
+    sessionStorage.removeItem('sis_platform');
+    window.location.href = '/platform-login';
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <header className="flex h-16 items-center gap-3 border-b border-slate-200 bg-slate-900 px-5 text-white">
+        <ShieldCheck size={20} className="text-emerald-400" />
+        <div className="text-sm font-bold">SL School Link — Platform Administration</div>
+        <button onClick={logout} className="ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"><LogOut size={14} /> Sign out</button>
+      </header>
+
+      <div className="mx-auto max-w-6xl space-y-5 p-5">
+        {!dash ? <Loading /> : (
+          <>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <StatCard label="Registered schools" value={dash.totalSchools} icon={<Building2 size={20} />} />
+              <StatCard label="Active schools" value={dash.schoolsByStatus?.active ?? 0} icon={<Building2 size={20} />} accent="bg-emerald-50 text-emerald-700" />
+              <StatCard label="Total students" value={dash.totalStudents} icon={<GraduationCap size={20} />} accent="bg-violet-50 text-violet-700" />
+              <StatCard label="Total teachers" value={dash.totalTeachers} icon={<Users size={20} />} accent="bg-amber-50 text-amber-700" />
+            </div>
+
+            <Card>
+              <CardHeader
+                title="Registered schools"
+                subtitle="Each school runs on its own isolated database"
+                action={<Button onClick={() => setShowRegister(true)}><Plus size={15} /> Register school</Button>}
+              />
+              {!schools ? <Loading /> : schools.length === 0 ? (
+                <EmptyState icon={<Building2 size={20} />} title="No schools yet" subtitle="Register the first school to provision its database." />
+              ) : (
+                <Table head={['Code', 'School', 'Type', 'Level', 'District', 'Status', '']}>
+                  {schools.map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-5 py-3 font-mono text-xs font-bold text-blue-700">{s.code}</td>
+                      <td className="px-5 py-3 font-semibold text-slate-800">{s.name}</td>
+                      <td className="px-5 py-3 text-xs capitalize text-slate-600">{s.school_type.replace('_', ' ')}</td>
+                      <td className="px-5 py-3 text-xs uppercase text-slate-600">{s.education_level}</td>
+                      <td className="px-5 py-3 text-xs text-slate-600">{s.district ?? '—'}</td>
+                      <td className="px-5 py-3">
+                        <Badge tone={s.status === 'active' ? 'green' : s.status === 'suspended' ? 'red' : 'slate'}>{s.status}</Badge>
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        {s.status === 'active'
+                          ? <button className="text-xs font-semibold text-red-600 hover:underline" onClick={() => setStatus(s.code, 'suspended')}>Suspend</button>
+                          : <button className="text-xs font-semibold text-emerald-600 hover:underline" onClick={() => setStatus(s.code, 'active')}>Reactivate</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </Card>
+          </>
+        )}
+      </div>
+
+      {showRegister && <RegisterSchoolModal onClose={() => setShowRegister(false)} onDone={(msg) => { setShowRegister(false); setToast({ msg, tone: 'green' }); load(); }} />}
+      {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
+    </div>
+  );
+}
+
+function RegisterSchoolModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
+  const [f, setF] = useState({
+    name: '', registrationNo: '', schoolType: 'private', educationLevel: 'jss',
+    address: '', chiefdom: '', district: '', region: 'western_area',
+    phone: '', email: '', headteacherName: '',
+    adminUsername: '', adminFullName: '', adminEmail: '', adminPassword: '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [creds, setCreds] = useState<string | null>(null);
+  const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
+  const setAdmin = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      const res = await api<any>('POST', '/platform/schools', {
+        name: f.name, registrationNo: f.registrationNo || undefined,
+        schoolType: f.schoolType, educationLevel: f.educationLevel,
+        address: f.address || undefined, chiefdom: f.chiefdom || undefined,
+        district: f.district || undefined, region: f.region,
+        phone: f.phone || undefined, email: f.email || undefined,
+        headteacherName: f.headteacherName || undefined, seedSubjects: true,
+        admin: {
+          username: f.adminUsername, password: f.adminPassword,
+          fullName: f.adminFullName, email: f.adminEmail || undefined,
+        },
+      });
+      setCreds(`School code: ${res.school.code}\nDatabase: ${res.school.db_name}\nAdministrator: ${res.adminUsername}`);
+      onDone(`School "${f.name}" registered with its own database.`);
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title="Register a new school" onClose={onClose} wide>
+      {creds ? (
+        <div className="space-y-3">
+          <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-100">
+            {creds.split('\n').map((l) => <div key={l} className="font-mono text-xs">{l}</div>)}
+          </div>
+          <div className="text-xs text-slate-500">The school's dedicated database was created, migrated and seeded. The administrator can sign in immediately.</div>
+          <Button onClick={() => window.location.reload()}>Done</Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">School details</h4>
+          </div>
+          <Field label="School name" required><Input value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="Atlantic Academy" required /></Field>
+          <Field label="Registration number"><Input value={f.registrationNo} onChange={(e) => set('registrationNo', e.target.value)} /></Field>
+          <Field label="School type">
+            <Select value={f.schoolType} onChange={(e) => set('schoolType', e.target.value)}>
+              <option value="government">Government</option>
+              <option value="government_assisted">Government-Assisted</option>
+              <option value="private">Private</option>
+              <option value="mission">Mission</option>
+              <option value="community">Community</option>
+            </Select>
+          </Field>
+          <Field label="Education level">
+            <Select value={f.educationLevel} onChange={(e) => set('educationLevel', e.target.value)}>
+              <option value="pre_primary">Pre-primary</option>
+              <option value="primary">Primary</option>
+              <option value="jss">Junior Secondary (JSS)</option>
+              <option value="sss">Senior Secondary (SSS)</option>
+              <option value="combined">Combined</option>
+            </Select>
+          </Field>
+          <Field label="Region / Province">
+            <Select value={f.region} onChange={(e) => set('region', e.target.value)}>
+              <option value="western_area">Western Area</option>
+              <option value="northern">Northern Province</option>
+              <option value="southern">Southern Province</option>
+              <option value="eastern">Eastern Province</option>
+            </Select>
+          </Field>
+          <Field label="District"><Input value={f.district} onChange={(e) => set('district', e.target.value)} placeholder="Western Area Urban" /></Field>
+          <Field label="Chiefdom"><Input value={f.chiefdom} onChange={(e) => set('chiefdom', e.target.value)} /></Field>
+          <Field label="Address"><Input value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
+          <Field label="Phone"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+232 ..." /></Field>
+          <Field label="Official email"><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+          <Field label="Headteacher name"><Input value={f.headteacherName} onChange={(e) => set('headteacherName', e.target.value)} /></Field>
+
+          <div className="sm:col-span-2 mt-2 border-t border-slate-100 pt-4">
+            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Initial administrator account</h4>
+          </div>
+          <Field label="Admin full name" required><Input value={f.adminFullName} onChange={(e) => setAdmin('adminFullName', e.target.value)} required /></Field>
+          <Field label="Admin username" required hint="Used to sign in"><Input value={f.adminUsername} onChange={(e) => setAdmin('adminUsername', e.target.value)} required /></Field>
+          <Field label="Admin email"><Input type="email" value={f.adminEmail} onChange={(e) => setAdmin('adminEmail', e.target.value)} /></Field>
+          <Field label="Admin password" required hint="Min 8 characters"><Input type="password" value={f.adminPassword} onChange={(e) => setAdmin('adminPassword', e.target.value)} required minLength={8} /></Field>
+
+          {error && <div className="sm:col-span-2 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+          <div className="sm:col-span-2 flex justify-end gap-2">
+            <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+            <Button type="submit" loading={busy}>Register school & provision database</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}

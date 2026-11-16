@@ -1,0 +1,53 @@
+# Full stack: PostgreSQL + API (serving the built web app)
+# Usage:
+#   docker compose up -d --build
+#   docker compose exec api node apps/api/dist/scripts/...  (see README for seeding)
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sis-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sis_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sis_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-sis_platform}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sis_app} -d ${POSTGRES_DB:-sis_platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    container_name: sis-api
+    restart: unless-stopped
+    # Development workflow (`npm run db:up`) starts Postgres only.
+    # Start the full stack with:  docker compose --profile full up -d --build
+    profiles: ["full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-sis_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sis_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-sis_platform}
+      CENTRAL_DB: ${CENTRAL_DB:-sis_platform}
+      SCHOOL_DB_PREFIX: ${SCHOOL_DB_PREFIX:-sis_school_}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-in-production}
+      UPLOAD_DIR: /app/data/uploads
+    ports:
+      - "${API_PORT:-4000}:4000"
+    volumes:
+      - uploads:/app/data/uploads
+
+volumes:
+  pgdata:
+  uploads:

@@ -1,0 +1,20 @@
+{
+  "name": "sis-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-School Student Information Management System for Sierra Leone",
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "test": "node --test apps/api/test/*.test.mjs"
+  }
+}

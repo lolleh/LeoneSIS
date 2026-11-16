@@ -1,0 +1,210 @@
+/**
+ * Platform administration module (super admin only).
+ * School registration (with full database provisioning), school lifecycle
+ * management, and the platform-level dashboard.
+ */
+import { Router, type RequestHandler } from 'express';
+import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { cq, central } from '../db/central.js';
+import { registerSchool, seedDefaultSubjects } from '../db/provision.js';
+import { tenantQuery } from '../db/tenant.js';
+import { config } from '../config.js';
+import { authenticate } from '../middleware/auth.js';
+import { ah, notFound, parseBody, audit } from '../utils/http.js';
+
+export const PLATFORM_CODE = '__platform__';
+
+/** Audit into the platform audit log (central DB). */
+async function platformAudit(
+  action: string, actorId: string | null, entity: string | null, entityId: string | null, details: unknown, ip?: string,
+): Promise<void> {
+  await cq(
+    `INSERT INTO platform_audit_logs (actor_id, actor_type, action, entity, entity_id, details, ip)
+     VALUES ($1, 'platform_admin', $2, $3, $4, $5, $6)`,
+    [actorId, action, entity, entityId, details ? JSON.stringify(details) : null, ip ?? null],
+  );
+}
+
+/** Sign a token for a platform (central-DB) administrator. */
+export function signPlatformToken(userId: string, name: string): string {
+  return jwt.sign(
+    { sub: userId, role: 'admin', school: PLATFORM_CODE, name },
+    config.auth.accessSecret,
+    { expiresIn: config.auth.accessTtl, issuer: 'sis' } as jwt.SignOptions,
+  );
+}
+
+const router = Router();
+
+/**
+ * Platform admins authenticate against the CENTRAL database, not a school
+ * database. Their tokens carry school = "__platform__", which the authenticate
+ * middleware resolves specially.
+ */
+const requirePlatformAdmin: RequestHandler = (req, res, next) => {
+  const auth = (req as any).auth;
+  if (!auth) return next(new Error('unauthenticated'));
+  if (auth.schoolCode !== PLATFORM_CODE) {
+    return res.status(403).json({ error: 'Platform administrator access required' });
+  }
+  next();
+};
+
+// ── Platform admin login (username/password against central DB) ────────────
+router.post('/login', ah(async (req, res) => {
+  const body = parseBody(z.object({ username: z.string().min(1), password: z.string().min(1) }), req.body);
+  const { rows } = await cq(
+    `SELECT * FROM platform_users WHERE (username = $1 OR LOWER(email) = LOWER($1)) AND status = 'active' LIMIT 1`,
+    [body.username.trim()],
+  );
+  const admin = rows[0];
+  const ok = admin ? await bcrypt.compare(body.password, admin.password_hash) : false;
+  if (!admin || !ok) return res.status(401).json({ error: 'Invalid platform credentials' });
+
+  await platformAudit('platform_login', admin.id, 'platform_user', admin.id, null, req.ip);
+  res.json({
+    accessToken: signPlatformToken(admin.id, admin.full_name),
+    user: { id: admin.id, username: admin.username, email: admin.email, role: 'super_admin', fullName: admin.full_name },
+  });
+}));
+
+// Everything below requires an authenticated platform admin
+router.use(authenticate, requirePlatformAdmin);
+
+// ── Platform dashboard ─────────────────────────────────────────────────────
+router.get('/dashboard', ah(async (_req, res) => {
+  const byStatus = await cq(`SELECT status, COUNT(*)::int AS count FROM schools GROUP BY status`);
+  const totals = await cq(`SELECT COUNT(*)::int AS total_schools FROM schools`);
+  // Aggregate per-school stats from each school database (safe cross-db via tenant pools)
+  const { rows: schoolRows } = await cq(`SELECT db_name, status FROM schools`);
+  let students = 0, teachers = 0;
+  for (const s of schoolRows) {
+    try {
+      const st = await tenantQuery(s.db_name, `SELECT
+        (SELECT COUNT(*) FROM students WHERE status='active')::int AS students,
+        (SELECT COUNT(*) FROM users WHERE role='teacher' AND status='active')::int AS teachers`);
+      students += st.rows[0].students;
+      teachers += st.rows[0].teachers;
+    } catch { /* unreachable school db; skip */ }
+  }
+  res.json({
+    schoolsByStatus: Object.fromEntries(byStatus.rows.map((r: any) => [r.status, r.count])),
+    totalSchools: totals.rows[0].total_schools,
+    totalStudents: students,
+    totalTeachers: teachers,
+  });
+}));
+
+// ── School registration (provisions everything) ────────────────────────────
+router.post('/schools', ah(async (req, res) => {
+  const body = parseBody(z.object({
+    name: z.string().min(3).max(120),
+    registrationNo: z.string().max(60).optional(),
+    schoolType: z.enum(['government', 'government_assisted', 'private', 'mission', 'community']).optional(),
+    educationLevel: z.enum(['pre_primary', 'primary', 'jss', 'sss', 'combined']).optional(),
+    address: z.string().max(240).optional(),
+    chiefdom: z.string().max(120).optional(),
+    district: z.string().max(120).optional(),
+    region: z.enum(['western_area', 'northern', 'southern', 'eastern']).optional(),
+    phone: z.string().max(30).optional(),
+    email: z.string().email().optional(),
+    headteacherName: z.string().max(120).optional(),
+    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    seedSubjects: z.boolean().optional(),
+    academicYear: z.object({
+      name: z.string().min(3).max(20),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).optional(),
+    admin: z.object({
+      username: z.string().min(4).max(40),
+      password: z.string().min(8).max(72),
+      fullName: z.string().min(3).max(120),
+      email: z.string().email().optional(),
+      phone: z.string().max(30).optional(),
+    }),
+  }), req.body);
+
+  const result = await registerSchool(body);
+  if (body.seedSubjects) await seedDefaultSubjects(result.dbName);
+
+  const { rows: schoolRows } = await cq(`SELECT code, name, db_name, status, created_at FROM schools WHERE code = $1`, [result.code]);
+  await platformAudit('school_registered', null, 'school', result.code, { name: body.name, db: result.dbName }, req.ip);
+
+  res.status(201).json({
+    message: `School "${body.name}" registered successfully with its own dedicated database.`,
+    school: schoolRows[0],
+    adminUsername: result.adminUsername,
+  });
+}));
+
+// ── School list / detail ───────────────────────────────────────────────────
+router.get('/schools', ah(async (req, res) => {
+  const q = String(req.query.q ?? '').trim();
+  const status = String(req.query.status ?? '').trim();
+  const { rows } = await cq(
+    `SELECT id, code, name, school_type, education_level, district, region, phone, email, status, db_name,
+            primary_color, secondary_color, logo_path, created_at
+     FROM schools
+     WHERE ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
+       AND ($2 = '' OR status = $2)
+     ORDER BY created_at DESC LIMIT 200`,
+    [q, status],
+  );
+  res.json({ schools: rows });
+}));
+
+router.get('/schools/:code', ah(async (req, res) => {
+  const { rows } = await cq(`SELECT * FROM schools WHERE code = $1`, [req.params.code]);
+  const school = rows[0];
+  if (!school) throw notFound('School not found');
+  // Live stats from the school database
+  let stats: any = { students: null, teachers: null, parents: null, classes: null };
+  try {
+    const s = await tenantQuery(school.db_name, `SELECT
+        (SELECT COUNT(*) FROM students WHERE status='active')::int AS students,
+        (SELECT COUNT(*) FROM users WHERE role='teacher' AND status='active')::int AS teachers,
+        (SELECT COUNT(*) FROM guardians)::int AS parents,
+        (SELECT COUNT(*) FROM classes)::int AS classes`);
+    stats = s.rows[0];
+  } catch { /* unreachable db */ }
+  res.json({ school, stats });
+}));
+
+// ── Lifecycle: suspend / reactivate / deactivate ───────────────────────────
+router.patch('/schools/:code/status', ah(async (req, res) => {
+  const body = parseBody(z.object({ status: z.enum(['active', 'suspended', 'inactive']), notes: z.string().max(500).optional() }), req.body);
+  const { rows } = await cq(`SELECT id, name FROM schools WHERE code = $1`, [req.params.code]);
+  const school = rows[0];
+  if (!school) throw notFound('School not found');
+  await cq(`UPDATE schools SET status = $1, notes = COALESCE($2, notes), updated_at = now() WHERE id = $3`, [body.status, body.notes ?? null, school.id]);
+  await platformAudit(`school_${body.status}`, null, 'school', req.params.code, { notes: body.notes }, req.ip);
+  res.json({ ok: true, message: `School ${school.name} is now ${body.status}.` });
+}));
+
+// ── Platform audit log ─────────────────────────────────────────────────────
+router.get('/audit-logs', ah(async (req, res) => {
+  const limit = Math.min(Number(req.query.limit ?? 100) || 100, 500);
+  const { rows } = await cq(`SELECT * FROM platform_audit_logs ORDER BY created_at DESC LIMIT $1`, [limit]);
+  res.json({ logs: rows });
+}));
+
+// ── Platform admin login (username/password against central DB) ────────────
+export async function ensureBootstrapPlatformAdmin(): Promise<void> {
+  const username = 'platform_admin';
+  const { rows } = await cq(`SELECT id FROM platform_users WHERE username = $1`, [username]);
+  if (rows.length) return;
+  const password = process.env.PLATFORM_ADMIN_PASSWORD ?? crypto.randomBytes(6).toString('hex') + 'Aa1!';
+  const hash = await bcrypt.hash(password, config.auth.bcryptRounds);
+  await cq(
+    `INSERT INTO platform_users (username, email, password_hash, full_name, role) VALUES ($1,$2,$3,$4,'super_admin')`,
+    [username, 'admin@platform.sl', hash, 'Platform Administrator'],
+  );
+  console.log(`[platform] bootstrap admin created — username: platform_admin password: ${password}`);
+}
+
+export default router;
