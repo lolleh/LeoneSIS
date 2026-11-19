@@ -48,7 +48,7 @@ export default function LoginPage() {
   }, []);
 
   const filtered = useMemo(
-    () => schools.filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(query.toLowerCase())).slice(0, 8),
+    () => schools.filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(query.toLowerCase())).slice(0, 50),
     [schools, query],
   );
 

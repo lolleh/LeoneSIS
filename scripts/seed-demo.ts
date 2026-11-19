@@ -1,231 +1,365 @@
 /**
- * Seed a demo school with sample data for development/testing.
+ * Seed the NextSIS demo dataset: nine real Sierra Leonean sample schools,
+ * each with administrators, teachers, parents and students.
  *
- * Usage:  npm run seed:demo   (from the repo root)
- * Requires Postgres running (docker compose up -d).
+ * Usage (from the repo root):
+ *   npm run seed:demo                 # add any missing sample schools
+ *   npm run seed:demo -- --clean      # first remove all non-sample schools,
+ *                                     # then add the sample set
+ *   npm run seed:demo -- --reset      # wipe every school (including samples)
+ *                                     # and rebuild the sample set from scratch
  *
- * Idempotent: skips if the demo school already exists.
+ * Requires Postgres running (docker compose up -d). Idempotent by school name.
+ *
+ * All schools share the same demo credentials so switching schools is easy:
+ *   admin / Admin@2026!
+ *   teacher1 / Teach@2026!   teacher2 / Teach@2026!
+ *   parent1 / Parent@2026!   parent2 / Parent@2026!
+ *   student1 … student6 / Stud@2026!
  */
 import 'dotenv/config';
+import { Client } from 'pg';
 import bcrypt from 'bcryptjs';
 import { initCentral, central } from '../apps/api/src/db/central.js';
 import { registerSchool, seedDefaultSubjects } from '../apps/api/src/db/provision.js';
 import { tenantPool, closeAllTenants } from '../apps/api/src/db/tenant.js';
-import { config } from '../apps/api/src/config.js';
+import { config, dbUrl } from '../apps/api/src/config.js';
+import { SUBJECT_CATALOGUE } from '../apps/api/src/data/sierraLeone.js';
 
 const ADMIN_PASSWORD = 'Admin@2026!';
+const TEACHER_PASSWORD = 'Teach@2026!';
+const PARENT_PASSWORD = 'Parent@2026!';
+const STUDENT_PASSWORD = 'Stud@2026!';
 
-async function main() {
-  await initCentral();
+type Level = 'primary' | 'jss' | 'sss';
 
-  const existing = await central.query(`SELECT code FROM schools WHERE name = $1`, ['Freetown Model Academy']);
-  if (existing.rows.length) {
-    console.log(`Demo school already exists (code ${existing.rows[0].code}). Nothing to do.`);
-    return;
+interface SchoolSpec {
+  name: string;
+  schoolType: string;
+  educationLevel: string;
+  address: string;
+  district: string;
+  region: string;
+  headteacher: string;
+  primaryColor: string;
+  secondaryColor: string;
+  levels: Level[];
+}
+
+/** Providence is the only sample school with a Primary section. */
+const SCHOOLS: SchoolSpec[] = [
+  {
+    name: 'Holy Trinity Secondary School', schoolType: 'government_assisted', educationLevel: 'jss_sss',
+    address: '105 Sir Samuel Lewis Road, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Rev. Mrs. Esther Kabba', primaryColor: '#0f766e', secondaryColor: '#2dd4bf',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: 'Prince of Wales Secondary School', schoolType: 'government', educationLevel: 'jss_sss',
+    address: 'Cox Town Road, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Mr. Alpha Barrie', primaryColor: '#1d4ed8', secondaryColor: '#60a5fa',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: 'Sierra Leone Grammar School', schoolType: 'government_assisted', educationLevel: 'jss_sss',
+    address: '31 Leicester Road, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Mr. Sorious Macauley', primaryColor: '#6d28d9', secondaryColor: '#a78bfa',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: 'Annie Walsh Memorial School', schoolType: 'government_assisted', educationLevel: 'jss_sss',
+    address: 'Salesian Road, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Mrs. Christiana Cummings', primaryColor: '#be185d', secondaryColor: '#f472b6',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: 'Albert Academy', schoolType: 'mission', educationLevel: 'jss_sss',
+    address: '15 Rose Street, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Mr. Jonathan Kposowa', primaryColor: '#b45309', secondaryColor: '#fbbf24',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: "St. Joseph's Secondary School", schoolType: 'mission', educationLevel: 'jss_sss',
+    address: 'Syke Street, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Sr. Mary Bennett', primaryColor: '#4338ca', secondaryColor: '#818cf8',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: 'Providence International High School', schoolType: 'private', educationLevel: 'combined',
+    address: '18 Spur Road, Wilberforce, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Dr. Olivia Johnson', primaryColor: '#047857', secondaryColor: '#34d399',
+    levels: ['primary', 'jss', 'sss'],
+  },
+  {
+    name: 'Koidu Girls Secondary School', schoolType: 'government', educationLevel: 'jss_sss',
+    address: 'Tankoro Road, Koidu', district: 'Kono', region: 'eastern',
+    headteacher: 'Mrs. Hawa Kallon', primaryColor: '#9d174d', secondaryColor: '#fb7185',
+    levels: ['jss', 'sss'],
+  },
+  {
+    name: 'Christ the King College (CKC)', schoolType: 'mission', educationLevel: 'jss_sss',
+    address: 'Brookfields, Freetown', district: 'Western Area Urban', region: 'western_area',
+    headteacher: 'Br. Augustine Davies', primaryColor: '#1e3a8a', secondaryColor: '#3b82f6',
+    levels: ['jss', 'sss'],
+  },
+];
+
+const TEACHERS = [
+  ['Ada', 'Thompson', 'B.Ed. Mathematics, Fourah Bay College, 2016'],
+  ['Sadio', 'Kamara', 'B.A. English, University of Sierra Leone, 2018 · PGDE, 2020'],
+];
+const PARENTS = [
+  ['Mariama', 'Kamara', '+232 76 330 001'],
+  ['Fatmata', 'Sesay', '+232 76 330 002'],
+];
+const STUDENTS: Array<[string, string, 'female' | 'male']> = [
+  ['Fatmata', 'Kamara', 'female'], ['Ibrahim', 'Kamara', 'male'],
+  ['Aminata', 'Conteh', 'female'], ['Mohamed', 'Sesay', 'male'],
+  ['Kadiatu', 'Bangura', 'female'], ['Alusine', 'Fofanah', 'male'],
+];
+
+const termDates: Array<[string, string]> = [
+  ['2025-09-14', '2025-12-18'], ['2026-01-05', '2026-04-02'], ['2026-04-27', '2026-07-31'],
+];
+
+/** Remove schools and their tenant databases (demo reset only). */
+async function cleanOtherSchools(resetAll = false) {
+  await closeAllTenants();
+  const { rows } = await central.query<{ code: string; name: string; db_name: string }>(
+    `SELECT code, name, db_name FROM schools`,
+  );
+  const keep = new Set(SCHOOLS.map((s) => s.name));
+  const doomed = resetAll ? rows : rows.filter((r) => !keep.has(r.name));
+  for (const school of doomed) {
+    const admin = new Client({ connectionString: dbUrl('postgres') });
+    try {
+      await admin.connect();
+      await admin.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
+        [school.db_name],
+      );
+      await admin.query(`DROP DATABASE IF EXISTS "${school.db_name}"`);
+    } finally { await admin.end(); }
+    await central.query(`DELETE FROM schools WHERE code = $1`, [school.code]);
+    console.log(`  removed ${school.name} (${school.code})`);
   }
+  console.log(`Cleaned ${doomed.length} non-sample school(s).`);
+}
 
-  console.log('Registering demo school…');
+async function seedSchool(spec: SchoolSpec) {
+  console.log(`\nSeeding ${spec.name}…`);
   const reg = await registerSchool({
-    name: 'Freetown Model Academy',
-    registrationNo: 'SL-MOE-2026-0142',
-    schoolType: 'government_assisted',
-    educationLevel: 'combined',
-    address: '12 Wilkinson Road, Freetown',
-    chiefdom: 'West II',
-    district: 'Western Area Urban',
-    region: 'western_area',
-    phone: '+232 76 123456',
-    email: 'info@fma.edu.sl',
-    headteacherName: 'Mr. Alhaji Sesay',
-    primaryColor: '#0f766e',
-    admin: { username: 'demo_admin', password: ADMIN_PASSWORD, fullName: 'Mrs. Isata Bangura', email: 'admin@fma.edu.sl' },
+    name: spec.name,
+    registrationNo: `SL-MOE-2026-${spec.name.slice(0, 3).toUpperCase()}`,
+    schoolType: spec.schoolType,
+    educationLevel: spec.educationLevel,
+    address: spec.address,
+    district: spec.district,
+    region: spec.region,
+    headteacherName: spec.headteacher,
+    primaryColor: spec.primaryColor,
+    secondaryColor: spec.secondaryColor,
+    academicYear: { name: '2025/2026', startDate: '2025-09-01', endDate: '2026-07-31' },
+    admin: { username: 'admin', password: ADMIN_PASSWORD, fullName: spec.headteacher },
   });
   await seedDefaultSubjects(reg.dbName);
   const { query: q } = await tenantPool(reg.dbName);
 
-  console.log('Setting term dates…');
-  const termRows = (await q(`SELECT id, seq FROM terms ORDER BY seq`)).rows;
-  const termDates: Array<[string, string]> = [
-    ['2025-09-14', '2025-12-18'],
-    ['2026-01-05', '2026-04-02'],
-    ['2026-04-27', '2026-07-31'],
-  ];
-  for (const t of termRows) {
-    const [s, e] = termDates[t.seq - 1] ?? termDates[0];
-    await q(`UPDATE terms SET start_date = $1, end_date = $2 WHERE id = $3`, [s, e, t.id]);
-  }
-  const terms = termRows.map((t) => t.id as string);
-
-  console.log('Creating classes, streams, subjects…');
-  const classes: Record<string, string> = {};
-  const defs: Array<[string, string, number]> = [
-    ['Class 4', 'primary', 4], ['Class 5', 'primary', 5], ['Class 6', 'primary', 6],
-    ['JSS 1', 'jss', 7], ['JSS 2', 'jss', 8], ['JSS 3', 'jss', 9],
-    ['SSS 1', 'sss', 10], ['SSS 2', 'sss', 11], ['SSS 3', 'sss', 12],
-  ];
-  for (const [name, level, seq] of defs) {
-    const c = await q(`INSERT INTO classes (name, level, seq) VALUES ($1,$2,$3) RETURNING id`, [name, level, seq]);
-    classes[name] = c.rows[0].id;
-  }
-  const names = defs.map((d) => d[0]);
-  for (let i = 0; i < names.length - 1; i++) {
-    await q(`UPDATE classes SET next_class_id = $1 WHERE id = $2`, [classes[names[i + 1]], classes[names[i]]]);
-  }
-  for (const name of ['JSS 1', 'JSS 2', 'SSS 1']) {
-    await q(`INSERT INTO streams (class_id, name) VALUES ($1,'A'), ($1,'B')`, [classes[name]]);
+  // The structural migration creates all 12 standard classes for every school;
+  // secondary-only schools keep JSS/SSS only.
+  if (!spec.levels.includes('primary')) {
+    await q(`DELETE FROM classes WHERE level = 'primary'`);
   }
 
-  const subjects = (await q(`SELECT id, name FROM subjects WHERE code IN ('ENG','MTH','SCI','SOS')`)).rows;
-  for (const jss of ['JSS 1', 'JSS 2', 'JSS 3']) {
-    for (const s of subjects) {
-      await q(`INSERT INTO class_subjects (class_id, subject_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [classes[jss], s.id]);
+  for (const t of (await q(`SELECT id, seq FROM terms ORDER BY seq`)).rows) {
+    const [start, end] = termDates[t.seq - 1] ?? termDates[0];
+    await q(`UPDATE terms SET start_date = $1, end_date = $2 WHERE id = $3`, [start, end, t.id]);
+  }
+  const terms = (await q(`SELECT id FROM terms ORDER BY seq`)).rows.map((r: any) => r.id as string);
+  // Give classes a global sequence so lists read PS 1-6, JSS 1-3, SSS 1-3.
+  const levelOffset: Record<Level, number> = { primary: 0, jss: 6, sss: 9 };
+  const nameSeq = (c: { name: string }) => Number(c.name.replace(/[^0-9]/g, '')) || 0;
+  const classRows = (await q(`SELECT id, name, level FROM classes`)).rows as Array<{ id: string; name: string; level: Level }>;
+  for (const c of classRows) {
+    await q(`UPDATE classes SET seq = $1 WHERE id = $2`, [levelOffset[c.level] + nameSeq(c), c.id]);
+  }
+  classRows.sort((a, b) => levelOffset[a.level] + nameSeq(a) - (levelOffset[b.level] + nameSeq(b)));
+  for (let i = 0; i < classRows.length - 1; i += 1) {
+    await q(`UPDATE classes SET next_class_id = $1 WHERE id = $2`, [classRows[i + 1].id, classRows[i].id]);
+  }
+  const classes = new Map(classRows.map((c) => [c.name, c]));
+  const adminId = (await q(`SELECT id FROM users WHERE username = 'admin'`)).rows[0].id as string;
+
+  // Link each level's national-curriculum subjects to that level's classes.
+  const allSubjects = (await q(`SELECT id, code, name FROM subjects`)).rows as Array<{ id: string; code: string; name: string }>;
+  for (const c of classRows) {
+    for (const ref of SUBJECT_CATALOGUE[c.level]) {
+      const subject = allSubjects.find((s) => s.code === ref.code);
+      if (subject) {
+        await q(`INSERT INTO class_subjects (class_id, subject_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [c.id, subject.id]);
+      }
     }
   }
 
-  console.log('Creating teacher, students, guardian…');
-  const teacherPw = await bcrypt.hash('Teach@2026!', config.auth.bcryptRounds);
-  const teacher = await q(
-    `INSERT INTO users (username, password_hash, role, full_name, email, phone)
-     VALUES ('demo_teacher',$1,'teacher','Ada Thompson','ada@fma.edu.sl','+232 76 222222') RETURNING id`,
-    [teacherPw],
-  );
-  const teacherId = teacher.rows[0].id as string;
-  for (const s of subjects) {
-    await q(
-      `INSERT INTO teacher_assignments (teacher_id, class_id, subject_id, academic_year_id, is_class_teacher)
-       VALUES ($1,$2,$3,(SELECT id FROM academic_years WHERE is_current),$4)`,
-      [teacherId, classes['JSS 1'], s.id, s.code === 'ENG'],
+  // Teachers with qualifications and class assignments.
+  const teacherIds: string[] = [];
+  for (const [i, [first, last, quals]] of TEACHERS.entries()) {
+    const hash = await bcrypt.hash(TEACHER_PASSWORD, config.auth.bcryptRounds);
+    const u = await q(
+      `INSERT INTO users (username, password_hash, role, full_name, email, qualifications)
+       VALUES ($1,$2,'teacher',$3,$4,$5) RETURNING id`,
+      [`teacher${i + 1}`, hash, `${first} ${last}`, `teacher${i + 1}@nextsis.sl`, quals],
     );
-  }
-
-  const parentPw = await bcrypt.hash('Parent@2026!', config.auth.bcryptRounds);
-  const parent = await q(
-    `INSERT INTO users (username, password_hash, role, full_name, phone)
-     VALUES ('demo_parent',$1,'parent','Mariama Kamara','+232 76 333333') RETURNING id`,
-    [parentPw],
-  );
-  const guardian = await q(
-    `INSERT INTO guardians (user_id, first_name, last_name, phone) VALUES ($1,'Mariama','Kamara','+232 76 333333') RETURNING id`,
-    [parent.rows[0].id],
-  );
-
-  const studentPw = await bcrypt.hash('Stud@2026!', config.auth.bcryptRounds);
-  const adminUser = (await q(`SELECT id FROM users WHERE username = 'demo_admin'`)).rows[0];
-  const demoStudents: Array<[string, string, string]> = [
-    ['Fatmata', 'Kamara', 'female'], ['Ibrahim', 'Kamara', 'male'], ['Aminata', 'Conteh', 'female'],
-    ['Mohamed', 'Sesay', 'male'], ['Kadiatu', 'Bangura', 'female'], ['Alusine', 'Fofanah', 'male'],
-  ];
-  for (const [i, [first, last, gender]] of demoStudents.entries()) {
-    const admissionNo = `2025/${String(i + 1).padStart(4, '0')}`;
-    // First two students get portal accounts (one shown in the README)
-    const username = i < 2 ? `${first.toLowerCase()}.${admissionNo.replace('/', '')}` : null;
-    const userId = username
-      ? (await q(
-          `INSERT INTO users (username, password_hash, role, full_name) VALUES ($1,$2,'student',$3) RETURNING id`,
-          [username, studentPw, `${first} ${last}`],
-        )).rows[0].id
-      : null;
-    const st = await q(
-      `INSERT INTO students (user_id, admission_no, first_name, last_name, gender, date_of_birth, class_id,
-         stream_id, address)
-       VALUES ($1,$2,$3,$4,$5,'2012-05-14',$6,(SELECT id FROM streams WHERE class_id = $6 AND name = 'A'),'Freetown')
-       RETURNING id`,
-      [userId, admissionNo, first, last, gender, classes['JSS 1']],
-    );
-    await q(`INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1,$2,'mother')`, [guardian.rows[0].id, st.rows[0].id]);
-
-    // Published results across subjects for the first four students
-    if (i < 4) {
-      for (const [si, s] of subjects.entries()) {
-        const def = await q(
-          `INSERT INTO assessment_definitions (term_id, name, type, max_marks, weight, subject_id, class_id, created_by)
-           VALUES ($1,'Term 1 Test 1','test',20,40,$2,$3,$4) RETURNING id`,
-          [terms[0], s.id, classes['JSS 1'], teacherId],
-        );
-        const score = 10 + ((i * 3 + si * 2) % 10); // 10–19 of 20 marks
+    const tid = u.rows[0].id as string;
+    teacherIds.push(tid);
+    const target = classes.get(i === 0 ? (spec.levels.includes('jss') ? 'JSS 1' : 'SSS 1') : 'SSS 1');
+    if (target) {
+      for (const ref of SUBJECT_CATALOGUE[target.level].slice(0, 3)) {
+        const subject = allSubjects.find((s) => s.code === ref.code);
+        if (!subject) continue;
         await q(
-          `INSERT INTO results (assessment_id, student_id, score, status, entered_by, approved_by, published_at)
-           VALUES ($1,$2,$3,'published',$4,$5, now())`,
-          [def.rows[0].id, st.rows[0].id, score, teacherId, adminUser.id],
+          `INSERT INTO teacher_assignments (teacher_id, class_id, subject_id, academic_year_id, is_class_teacher)
+           VALUES ($1,$2,$3,(SELECT id FROM academic_years WHERE is_current),$4)`,
+          [tid, target.id, subject.id, i === 0],
         );
       }
     }
   }
 
-  console.log('Creating timetable…');
-  for (let d = 1; d <= 5; d++) {
-    for (let p = 0; p < 4; p++) {
-      await q(
-        `INSERT INTO timetable_slots (class_id, subject_id, teacher_id, day_of_week, start_time, end_time, room)
-         VALUES ($1,$2,$3,$4,$5,$6,'Block A')`,
-        [classes['JSS 1'], subjects[p % subjects.length].id, teacherId, d,
-         `${String(8 + p).padStart(2, '0')}:00`, `${String(8 + p).padStart(2, '0')}:45`],
-      );
+  // Two parent accounts, each linked to a different group of children.
+  const guardianIds: string[] = [];
+  for (const [i, [first, last, phone]] of PARENTS.entries()) {
+    const hash = await bcrypt.hash(PARENT_PASSWORD, config.auth.bcryptRounds);
+    const u = await q(
+      `INSERT INTO users (username, password_hash, role, full_name, phone) VALUES ($1,$2,'parent',$3,$4) RETURNING id`,
+      [`parent${i + 1}`, hash, `${first} ${last}`, phone],
+    );
+    const g = await q(
+      `INSERT INTO guardians (user_id, first_name, last_name, phone, occupation)
+       VALUES ($1,$2,$3,$4,'parent') RETURNING id`,
+      [u.rows[0].id, first, last, phone],
+    );
+    guardianIds.push(g.rows[0].id as string);
+  }
+
+  // Students spread across the school's sections, with portal accounts and rooms.
+  const studentIds: string[] = [];
+  for (const [i, [first, last, gender]] of STUDENTS.entries()) {
+    const level: Level = spec.levels.includes('primary')
+      ? (i < 2 ? 'primary' : i < 4 ? 'jss' : 'sss')
+      : (i < 3 ? 'jss' : 'sss');
+    const classNames = classRows.filter((c) => c.level === level).map((c) => c.name);
+    const cls = classes.get(classNames[i % Math.max(classNames.length, 1)])!;
+    const admissionNo = `2025/${String(i + 1).padStart(4, '0')}`;
+    const hash = await bcrypt.hash(STUDENT_PASSWORD, config.auth.bcryptRounds);
+    const u = await q(
+      `INSERT INTO users (username, password_hash, role, full_name) VALUES ($1,$2,'student',$3) RETURNING id`,
+      [`student${i + 1}`, hash, `${first} ${last}`],
+    );
+
+    // SSS students get a stream; every student gets one of their class/stream's rooms.
+    let streamId: string | null = null;
+    if (level === 'sss') {
+      const streams = (await q(`SELECT id, name FROM streams WHERE class_id = $1 ORDER BY name`, [cls.id])).rows;
+      const named = streams.find((s: any) => ['Science', 'Commerce', 'Art'].includes(s.name)) ?? streams[0];
+      streamId = named?.id ?? null;
+    }
+    const room = (await q(
+      `SELECT id FROM rooms WHERE class_id = $1 AND stream_id IS NOT DISTINCT FROM $2 ORDER BY name LIMIT 1`,
+      [cls.id, streamId],
+    )).rows[0];
+
+    const st = await q(
+      `INSERT INTO students (user_id, admission_no, first_name, last_name, gender, date_of_birth,
+         class_id, stream_id, room_id, address, admission_date)
+       VALUES ($1,$2,$3,$4,$5,'2011-05-14',$6,$7,$8,$9,CURRENT_DATE) RETURNING id`,
+      [u.rows[0].id, admissionNo, first, last, gender, cls.id, streamId, room?.id ?? null, spec.district],
+    );
+    const studentId = st.rows[0].id as string;
+    studentIds.push(studentId);
+    await q(
+      `INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1,$2,$3)`,
+      [guardianIds[i < 3 ? 0 : 1], studentId, i < 3 ? 'mother' : 'father'],
+    );
+
+    // A couple of published results so dashboards and report cards have data.
+    if (i < 3) {
+      const refs = SUBJECT_CATALOGUE[level].slice(0, 2);
+      for (const [si, ref] of refs.entries()) {
+        const subject = allSubjects.find((s) => s.code === ref.code);
+        if (!subject) continue;
+        const def = await q(
+          `INSERT INTO assessment_definitions (term_id, name, type, max_marks, weight, subject_id, class_id, created_by)
+           VALUES ($1,'Term 1 Test 1','test',20,40,$2,$3,$4) RETURNING id`,
+          [terms[0], subject.id, cls.id, teacherIds[0]],
+        );
+        await q(
+          `INSERT INTO results (assessment_id, student_id, score, status, entered_by, approved_by, published_at)
+           VALUES ($1,$2,$3,'published',$4,$5,now())`,
+          [def.rows[0].id, studentId, 12 + ((i + si) % 7), teacherIds[0], adminId],
+        );
+      }
     }
   }
 
-  console.log('Seeding fees, homework and calendar…');
-  await q(
-    `INSERT INTO fee_structures (name, amount, term_id, class_id) VALUES ('Tuition', 500.00, $1, NULL)`,
-    [terms[0]],
-  );
-  await q(
-    `INSERT INTO fee_structures (name, amount, term_id, class_id) VALUES ('Sports levy', 50.00, $1, $2)`,
-    [terms[0], classes['JSS 1']],
-  );
-  // Invoice the demo class, then pay one invoice in full
-  const inv = (await q(
-    `INSERT INTO invoices (student_id, term_id, amount_due)
-     SELECT s.id, $1, 550 FROM students s WHERE s.class_id = $2 AND s.status = 'active'
-     RETURNING id, student_id`,
-    [terms[0], classes['JSS 1']],
-  )).rows as Array<{ id: string }>;
-  if (inv[0]) {
+  // Today's attendance for the first JSS class (or first class).
+  const mainClass = classes.get(spec.levels.includes('jss') ? 'JSS 1' : classRows[0].name)!;
+  const day = new Date().toISOString().slice(0, 10);
+  for (const [i, sid] of studentIds.entries()) {
     await q(
-      `INSERT INTO payments (invoice_id, amount, method, reference, recorded_by)
-       VALUES ($1, 550, 'orange_money', 'OM-88231', (SELECT id FROM users WHERE username = 'demo_admin'))`,
-      [inv[0].id],
+      `INSERT INTO attendance (student_id, class_id, attendance_date, session, status, marked_by)
+       VALUES ($1,$2,$3,'general',$4,$5)
+       ON CONFLICT (student_id, attendance_date, session, subject_id) DO NOTHING`,
+      [sid, mainClass.id, day, i === 3 ? 'absent' : i === 5 ? 'late' : 'present', teacherIds[0]],
     );
-    await q(`UPDATE invoices SET amount_paid = 550, status = 'paid' WHERE id = $1`, [inv[0].id]);
   }
-  await q(
-    `INSERT INTO homework (class_id, subject_id, teacher_id, title, description, due_date)
-     VALUES ($1, (SELECT id FROM subjects WHERE code = 'ENG'), $2, 'Essay: My favourite place in Freetown',
-             'Write one page describing your favourite place. Remember to use describing words.', CURRENT_DATE + 7)`,
-    [classes['JSS 1'], teacherId],
-  );
-  const adminId = (await q(`SELECT id FROM users WHERE username = 'demo_admin'`)).rows[0].id;
-  await q(
-    `INSERT INTO calendar_events (title, event_type, start_date, end_date, description, created_by) VALUES
-     ('Mid-term break','holiday', CURRENT_DATE + 20, CURRENT_DATE + 24, 'School resumes the following Monday.', $1),
-     ('Parent-teacher meeting','meeting', CURRENT_DATE + 10, NULL, 'Hall A, 4:00 PM. Attendance strongly encouraged.', $1),
-     ('Term 1 examinations begin','exam', CURRENT_DATE + 40, CURRENT_DATE + 47, NULL, $1)`,
-    [adminId],
-  );
 
+  // A small amount of academic life.
   await q(
     `INSERT INTO announcements (title, body, audience, created_by)
      VALUES ('Welcome to the new term','School resumes on 14 September. Please ensure all fees are settled before the second week.','all',$1)`,
-    [adminUser.id],
+    [adminId],
   );
   await q(
-    `INSERT INTO announcements (title, body, audience, class_id, created_by)
-     VALUES ('JSS 1 science excursion','JSS 1 students will visit the Tacugama sanctuary on Friday. Permission slips were shared via class message.','class',$1,$2)`,
-    [classes['JSS 1'], adminUser.id],
+    `INSERT INTO homework (class_id, subject_id, teacher_id, title, description, due_date)
+     VALUES ($1,(SELECT id FROM subjects WHERE code='ENG'),$2,'Essay: My favourite place in Freetown',
+             'Write one page describing your favourite place.',$3)`,
+    [mainClass.id, teacherIds[0], day],
   );
+  await q(
+    `INSERT INTO calendar_events (title, event_type, start_date, description, created_by)
+     VALUES ('Mid-term break','holiday',$2,'School resumes the following Monday.',$1)`,
+    [adminId, day],
+  );
+  await q(`INSERT INTO fee_structures (name, amount, term_id) VALUES ('Tuition', 500.00, $1)`, [terms[0]]);
 
-  console.log('\n✅  Demo school ready!');
-  console.log('    Login page → select "Freetown Model Academy"');
-  console.log('    Admin    → demo_admin    / Admin@2026!');
-  console.log('    Teacher  → demo_teacher  / Teach@2026!');
-  console.log('    Student  → fatmata.20250001 / Stud@2026!');
-  console.log('    Parent   → demo_parent   / Parent@2026!');
-  console.log(`    School code: ${reg.code}`);
+  console.log(`  code ${reg.code} · ${classRows.length} classes · ${studentIds.length} students · 2 teachers · 2 parents`);
+}
+
+async function main() {
+  await initCentral();
+  if (process.argv.includes('--reset')) await cleanOtherSchools(true);
+  else if (process.argv.includes('--clean')) await cleanOtherSchools(false);
+
+  for (const spec of SCHOOLS) {
+    const { rows } = await central.query(`SELECT code FROM schools WHERE name = $1`, [spec.name]);
+    if (rows.length) {
+      console.log(`Already present: ${spec.name} (${rows[0].code}) — skipping.`);
+      continue;
+    }
+    await seedSchool(spec);
+  }
+
+  console.log('\n✅  Sample schools ready');
+  console.log('   Providence International High School — Primary + JSS + SSS');
+  console.log('   The other eight schools — JSS + SSS only');
+  console.log('   Login: select a school, then use any of:');
+  console.log('     admin / Admin@2026!');
+  console.log('     teacher1 or teacher2 / Teach@2026!');
+  console.log('     parent1 or parent2 / Parent@2026!');
+  console.log('     student1 … student6 / Stud@2026!');
 }
 
 main()
-  .catch((err) => {
-    console.error('Seed failed:', err);
-    process.exitCode = 1;
-  })
+  .catch((err) => { console.error('Seed failed:', err); process.exitCode = 1; })
   .finally(() => closeAllTenants().catch(() => undefined).then(() => central.end()));

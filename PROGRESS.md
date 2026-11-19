@@ -136,6 +136,24 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   parent (relationship selectable; already-linked children excluded)
 - ✅ E2E suite expanded from 23 → 24 tests (all passing)
 
+## Phase 9 — Curated sample dataset (implemented)
+- ✅ `scripts/seed-demo.ts` rewritten to seed exactly nine named Sierra Leonean
+  schools: Holy Trinity, Prince of Wales, Sierra Leone Grammar, Annie Walsh Memorial,
+  Albert Academy, St. Joseph's, Providence International High, Koidu Girls and CKC
+- ✅ Providence is the only school with Primary (Class 1–6); the other eight have
+  JSS 1–3 and SSS 1–3 only. Expressed both in `education_level` (`jss_sss`, a new
+  accepted value) and in the actual classes created per school
+- ✅ Every sample school gets: admin, two teachers with qualifications, two parent
+  accounts each linked to three children, six students with portal accounts and
+  room assignments, published results, attendance, subjects, announcements,
+  homework, a calendar event and a fee structure
+- ✅ Seed flags: `--clean` removes non-sample schools (and their databases) before
+  seeding; `--reset` rebuilds the entire sample set from scratch
+- ✅ Dev database reset to exactly the nine sample schools; verified all nine appear
+  in the login dropdown (raised its 8-item cap to 50), and verified logins, class
+  levels, parent→child links and teacher qualifications on two representative schools
+- ✅ README sample-school list and shared demo credentials updated
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication

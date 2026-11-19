@@ -174,7 +174,8 @@ function RegisterSchoolModal({ onClose, onDone }: { onClose: () => void; onDone:
               <option value="primary">Primary</option>
               <option value="jss">Junior Secondary (JSS)</option>
               <option value="sss">Senior Secondary (SSS)</option>
-              <option value="combined">Combined</option>
+              <option value="jss_sss">JSS + SSS (no Primary)</option>
+              <option value="combined">Combined (Primary + JSS + SSS)</option>
             </Select>
           </Field>
           <Field label="Region / Province">

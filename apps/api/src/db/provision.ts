@@ -38,7 +38,7 @@ export interface RegisterSchoolInput {
 
 const SL_REGIONS = ['western_area', 'northern', 'southern', 'eastern'];
 const SCHOOL_TYPES = ['government', 'government_assisted', 'private', 'mission', 'community'];
-const EDU_LEVELS = ['pre_primary', 'primary', 'jss', 'sss', 'combined'];
+const EDU_LEVELS = ['pre_primary', 'primary', 'jss', 'sss', 'jss_sss', 'combined'];
 
 function generateCode(name: string): string {
   const letters = name.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3).padEnd(3, 'X');

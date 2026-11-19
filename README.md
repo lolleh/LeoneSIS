@@ -91,20 +91,43 @@ npm run dev:api        # → http://localhost:4000
 # 5. Run the web app in a second terminal
 npm run dev:web        # → http://localhost:5173 (proxies /api to :4000)
 
-# 6. Optional: seed a demo school with data
+# 6. Seed the nine sample schools (idempotent)
 npm run seed:demo
+
+# To wipe all schools and rebuild only the sample set:
+npm run seed:demo -- --reset
+# To remove only non-sample schools (e.g. schools created by E2E tests):
+npm run seed:demo -- --clean
 ```
 
-### Demo credentials (after `npm run seed:demo`)
+### Sample schools and demo credentials
 
-On the login page, select **Freetown Model Academy**:
+`npm run seed:demo` creates exactly these nine schools:
 
-| Role    | Username          | Password       |
-| ------- | ----------------- | -------------- |
-| Admin   | `demo_admin`      | `Admin@2026!`  |
-| Teacher | `demo_teacher`    | `Teach@2026!`  |
-| Student | `fatmata.20250001`| `Stud@2026!`   |
-| Parent  | `demo_parent`     | `Parent@2026!` |
+- Holy Trinity Secondary School
+- Prince of Wales Secondary School
+- Sierra Leone Grammar School
+- Annie Walsh Memorial School
+- Albert Academy
+- St. Joseph's Secondary School
+- Providence International High School
+- Koidu Girls Secondary School
+- Christ the King College (CKC)
+
+**Providence International High School** is the only sample school with a Primary
+section (Class 1–6); it also has JSS 1–3 and SSS 1–3. The other eight have JSS 1–3
+and SSS 1–3 only. Every school gets an admin, two teachers (with qualifications),
+two parent accounts (each linked to three children) and six students with portal
+accounts, rooms, results and attendance.
+
+The same credentials work in every school — select the school first on the login page:
+
+| Role    | Username                    | Password      |
+| ------- | --------------------------- | ------------- |
+| Admin   | `admin`                     | `Admin@2026!` |
+| Teacher | `teacher1` / `teacher2`     | `Teach@2026!` |
+| Student | `student1` … `student6`     | `Stud@2026!`  |
+| Parent  | `parent1` / `parent2`       | `Parent@2026!`|
 
 The **first platform administrator** is bootstrapped automatically on first API boot —
 check the API log for the generated username/password. To regenerate, delete the row

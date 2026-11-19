@@ -104,7 +104,7 @@ router.post('/schools', ah(async (req, res) => {
     name: z.string().min(3).max(120),
     registrationNo: z.string().max(60).optional(),
     schoolType: z.enum(['government', 'government_assisted', 'private', 'mission', 'community']).optional(),
-    educationLevel: z.enum(['pre_primary', 'primary', 'jss', 'sss', 'combined']).optional(),
+    educationLevel: z.enum(['pre_primary', 'primary', 'jss', 'sss', 'jss_sss', 'combined']).optional(),
     address: z.string().max(240).optional(),
     chiefdom: z.string().max(120).optional(),
     district: z.string().max(120).optional(),
