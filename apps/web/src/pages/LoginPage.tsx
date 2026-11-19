@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { Button } from '../components/ui';
-import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, BookOpen, Users, Globe, Sparkles } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, Globe, Sparkles } from 'lucide-react';
 
 interface SchoolOption { code: string; name: string; logo_path: string | null; primary_color: string; education_level: string; district: string }
 
@@ -111,24 +111,6 @@ export default function LoginPage() {
               Your data, fully yours.
             </span>
           </h1>
-          <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-400">
-            Each school runs on its own isolated database — students, attendance, results,
-            fees, library and messaging — for government, mission, community and private
-            schools across Sierra Leone.
-          </p>
-
-          <div className="mt-9 flex flex-wrap gap-x-8 gap-y-4">
-            {[
-              { icon: <ShieldCheck size={15} />, label: 'Isolated database per school', tint: 'text-blue-300 bg-blue-500/15' },
-              { icon: <Users size={15} />, label: 'Staff, parents & students', tint: 'text-emerald-300 bg-emerald-500/15' },
-              { icon: <BookOpen size={15} />, label: 'Results, fees & library built-in', tint: 'text-amber-300 bg-amber-500/15' },
-            ].map((f) => (
-              <div key={f.label} className="flex items-center gap-3">
-                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${f.tint}`}>{f.icon}</span>
-                <span className="text-xs font-medium text-slate-300">{f.label}</span>
-              </div>
-            ))}
-          </div>
         </div>
 
         <footer className="hidden items-center gap-2 text-[11px] text-slate-500 lg:flex">
