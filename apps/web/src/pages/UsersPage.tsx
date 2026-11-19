@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Badge, Button, Card, CardHeader, Field, Input, Loading, Modal, Select, Table, Toast } from '../components/ui';
-import { Plus, Search, ScrollText } from 'lucide-react';
+import { Badge, Button, Card, CardHeader, Field, Input, Loading, Modal, Select, Table, Textarea, Toast } from '../components/ui';
+import { Plus, Search, ScrollText, FileBadge } from 'lucide-react';
 
 export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
@@ -11,6 +11,7 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [newCreds, setNewCreds] = useState<string | null>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
 
   const load = async () => {
@@ -73,12 +74,16 @@ export default function UsersPage() {
           <Table head={['Name', 'Username', 'Role', 'Status', 'Last login', '']} empty={users.length === 0}>
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-slate-50/60">
-                <td className="px-5 py-3 font-semibold text-slate-800">{u.full_name}</td>
+                <td className="px-5 py-3 font-semibold text-slate-800">
+                  {u.full_name}
+                  {u.qualifications && <div className="mt-0.5 max-w-[240px] truncate text-[11px] font-normal text-slate-400">{u.qualifications}</div>}
+                </td>
                 <td className="px-5 py-3 font-mono text-xs text-slate-500">{u.username}</td>
                 <td className="px-5 py-3"><Badge tone={u.role === 'admin' ? 'blue' : 'slate'}>{u.role}</Badge></td>
                 <td className="px-5 py-3"><Badge tone={u.status === 'active' ? 'green' : 'red'}>{u.status}</Badge></td>
                 <td className="px-5 py-3 text-xs text-slate-500">{u.last_login_at ? new Date(u.last_login_at).toLocaleString() : '—'}</td>
                 <td className="px-5 py-3 text-right text-xs">
+                  <button className="mr-3 font-semibold text-plum-600 hover:underline" onClick={() => setProfileId(u.id)}>Profile</button>
                   <button className="mr-3 font-semibold text-slate-500 hover:text-blue-700" onClick={() => resetPw(u)}>Reset password</button>
                   <button className={`font-semibold ${u.status === 'active' ? 'text-red-600 hover:underline' : 'text-emerald-600 hover:underline'}`} onClick={() => toggleStatus(u)}>
                     {u.status === 'active' ? 'Deactivate' : 'Activate'}
@@ -115,13 +120,17 @@ export default function UsersPage() {
           <div className="mt-3 text-xs text-slate-500">Share these credentials securely. The user should change the password after first login.</div>
         </Modal>
       )}
+      {profileId && <TeacherProfileModal userId={profileId} onClose={() => setProfileId(null)} />}
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   );
 }
 
 function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreated: (creds: string) => void }) {
-  const [f, setF] = useState({ fullName: '', username: '', email: '', phone: '', role: 'teacher', password: '' });
+  const [f, setF] = useState({
+    fullName: '', username: '', email: '', phone: '', role: 'teacher', password: '',
+    qualifications: '', certificates: [] as File[],
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
@@ -132,12 +141,22 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
       const res = await api<any>('POST', '/users', {
         fullName: f.fullName, username: f.username, email: f.email || undefined,
         phone: f.phone || undefined, role: f.role, password: f.password,
+        qualifications: f.qualifications.trim() || undefined,
       });
-      onCreated(`${f.role} account created — username: ${res.user.username}, password: (as entered)`);
+      let uploaded = 0;
+      for (const file of f.certificates) {
+        const form = new FormData();
+        form.append('certificate', file);
+        form.append('title', file.name);
+        await api('POST', `/users/${res.user.id}/certificates`, form);
+        uploaded += 1;
+      }
+      onCreated(`${f.role} account created — username: ${res.user.username}, password: (as entered)` +
+        (uploaded ? ` · ${uploaded} certificate${uploaded > 1 ? 's' : ''} uploaded` : ''));
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
   return (
-    <Modal title="Create user account" onClose={onClose}>
+    <Modal title="Create user account" onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Full name" required><Input value={f.fullName} onChange={(e) => set('fullName', e.target.value)} required /></Field>
         <Field label="Username" required hint="Letters, digits, dot, dash, underscore"><Input value={f.username} onChange={(e) => set('username', e.target.value)} required /></Field>
@@ -156,12 +175,74 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
             <Input value={f.password} onChange={(e) => set('password', e.target.value)} required minLength={8} />
           </Field>
         </div>
+        <Field label="Qualifications" hint="E.g. B.Ed. Mathematics, Fourah Bay College, 2018 · M.Sc. Education, 2022">
+          <Textarea value={f.qualifications} onChange={(e) => set('qualifications', e.target.value)}
+            placeholder="Degrees, diplomas, certifications and training…" />
+        </Field>
+        <Field label="Certificates" hint="PDF or image, up to 5 MB each. Uploaded after the account is created.">
+          <Input type="file" multiple accept=".pdf,image/*"
+            onChange={(e) => set('certificates', Array.from(e.target.files ?? []))} />
+        </Field>
         {error && <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
           <Button type="submit" loading={busy}>Create</Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+function TeacherProfileModal({ userId, onClose }: { userId: string; onClose: () => void }) {
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState('');
+  const load = () => api<any>('GET', `/users/${userId}/profile`).then(setData).catch((e) => setError(e.message));
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [userId]);
+
+  const remove = async (id: string) => {
+    try { await api('DELETE', `/users/${userId}/certificates/${id}`); load(); }
+    catch (e: any) { setError(e.message); }
+  };
+
+  return (
+    <Modal title="Teacher profile" onClose={onClose} wide>
+      {error && <div className="mb-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+      {!data ? <div className="py-8 text-center text-sm text-slate-400">Loading…</div> : (
+        <div className="space-y-5">
+          <div>
+            <div className="text-lg font-bold text-slate-900">{data.user.full_name}</div>
+            <div className="font-mono text-xs text-slate-500">@{data.user.username} · {data.user.role}</div>
+          </div>
+          <div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Qualifications</div>
+            <div className="whitespace-pre-wrap rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              {data.user.qualifications || <span className="text-slate-400">No qualifications recorded.</span>}
+            </div>
+          </div>
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+              <FileBadge size={14} /> Certificates ({data.certificates.length})
+            </div>
+            {data.certificates.length === 0 ? (
+              <div className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-400">No certificates uploaded.</div>
+            ) : (
+              <div className="space-y-2">
+                {data.certificates.map((c: any) => (
+                  <div key={c.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-2.5">
+                    <FileBadge size={16} className="text-plum-500" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold text-slate-800">{c.title}</div>
+                      <div className="text-[11px] text-slate-400">{new Date(c.uploaded_at).toLocaleDateString()}</div>
+                    </div>
+                    <a href={c.url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-blue-700 hover:underline">View</a>
+                    <button onClick={() => remove(c.id)} className="text-xs font-semibold text-red-600 hover:underline">Delete</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }

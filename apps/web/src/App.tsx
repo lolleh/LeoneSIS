@@ -14,6 +14,7 @@ const StudentsPage = lazy(() => import('./pages/StudentsPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const ParentsPage = lazy(() => import('./pages/ParentsPage'));
 const AcademicsPage = lazy(() => import('./pages/AcademicsPage'));
+const SubjectsPage = lazy(() => import('./pages/SubjectsPage'));
 const AttendancePage = lazy(() => import('./pages/AttendancePage'));
 const ExamsPage = lazy(() => import('./pages/ExamsPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
@@ -59,6 +60,7 @@ export default function App() {
               <Route path="/users" element={<Protected roles={['admin']}><UsersPage /></Protected>} />
               <Route path="/parents" element={<Protected roles={['admin']}><ParentsPage /></Protected>} />
               <Route path="/academics" element={<Protected roles={['admin', 'teacher']}><AcademicsPage /></Protected>} />
+              <Route path="/subjects" element={<Protected roles={['admin', 'teacher']}><SubjectsPage /></Protected>} />
               <Route path="/attendance" element={<Protected roles={['admin', 'teacher']}><AttendancePage /></Protected>} />
               <Route path="/exams" element={<Protected roles={['admin', 'teacher']}><ExamsPage /></Protected>} />
               <Route path="/reports" element={<Protected roles={['admin', 'teacher']}><ReportsPage /></Protected>} />

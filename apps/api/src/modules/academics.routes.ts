@@ -7,6 +7,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, type AuthedRequest } from '../middleware/auth.js';
 import { ah, bad, notFound, parseBody, audit, asDate, parseIntParam } from '../utils/http.js';
+import { SCHOOL_LEVELS, SUBJECT_CATALOGUE, allCatalogueSubjects } from '../data/sierraLeone.js';
 
 const router = Router();
 router.use(authenticate);
@@ -122,7 +123,7 @@ router.patch('/classes/:id', requireRole('admin'), ah(async (req, res) => {
   const { rows } = await auth.q(
     `UPDATE classes SET
        name = COALESCE($1, name), level = COALESCE($2, level), seq = COALESCE($3, seq),
-       next_class_id = $4, updated_at = now() WHERE id = $5 RETURNING *`,
+       next_class_id = $4 WHERE id = $5 RETURNING *`,
     [body.name ?? null, body.level ?? null, body.seq ?? null,
      body.nextClassId === undefined ? undefined : body.nextClassId, req.params.id],
   );
@@ -154,6 +155,109 @@ router.post('/subjects', requireRole('admin'), ah(async (req, res) => {
   );
   await audit(auth.q, auth.userId, 'subject_created', 'subject', rows[0].id, body, req.ip);
   res.status(201).json({ subject: rows[0] });
+}));
+
+// ── Sierra Leone reference structure & subject catalogue ──────────────────
+const LEVEL_ENUM = z.enum(['primary', 'jss', 'sss']);
+
+/** Canonical 6+3+3 class structure and the starter subject catalogue. */
+router.get('/reference', ah(async (_req, res) => {
+  res.json({
+    levels: SCHOOL_LEVELS.map((l) => ({
+      ...l,
+      classCount: l.classes.length,
+      subjectCount: SUBJECT_CATALOGUE[l.value].length,
+    })),
+    subjects: SUBJECT_CATALOGUE,
+  });
+}));
+
+/**
+ * Create any missing standard classes (PS Class 1–6, JSS 1–3, SSS 1–3) and
+ * wire the promotion chain. Idempotent — existing classes are never renamed.
+ */
+router.post('/classes/seed', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const body = parseBody(z.object({ levels: z.array(LEVEL_ENUM).optional() }), req.body ?? {});
+  const levels = body.levels ?? SCHOOL_LEVELS.map((l) => l.value);
+
+  const ids = new Map<string, string>();
+  for (const row of (await auth.q(`SELECT id, name FROM classes`)).rows) {
+    ids.set(String(row.name).trim().toLowerCase(), row.id);
+  }
+
+  let created = 0;
+  for (const level of levels) {
+    const def = SCHOOL_LEVELS.find((l) => l.value === level)!;
+    for (const [i, name] of def.classes.entries()) {
+      const key = name.toLowerCase();
+      if (ids.has(key)) continue;
+      const ins = await auth.q(
+        `INSERT INTO classes (name, level, seq) VALUES ($1,$2,$3)
+         ON CONFLICT (name) DO NOTHING RETURNING id`, [name, level, i + 1],
+      );
+      if (ins.rows[0]) { ids.set(key, ins.rows[0].id); created += 1; }
+    }
+    for (let i = 0; i < def.classes.length - 1; i += 1) {
+      const from = ids.get(def.classes[i].toLowerCase());
+      const to = ids.get(def.classes[i + 1].toLowerCase());
+      if (!from || !to) continue;
+      await auth.q(`UPDATE classes SET next_class_id = $1 WHERE id = $2 AND next_class_id IS DISTINCT FROM $1`, [to, from]);
+    }
+  }
+
+  await audit(auth.q, auth.userId, 'class_structure_seeded', 'class', null, { levels, created }, req.ip);
+  res.json({ created, levels });
+}));
+
+/**
+ * Add the catalogue subjects that the school does not have yet, and (unless
+ * told otherwise) attach each level's subjects to that level's classes.
+ * Idempotent — matching on subject code never duplicates an existing subject.
+ */
+router.post('/subjects/seed', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const body = parseBody(z.object({
+    levels: z.array(LEVEL_ENUM).optional(),
+    linkClasses: z.boolean().optional(),
+  }), req.body ?? {});
+  const levels = body.levels ?? SCHOOL_LEVELS.map((l) => l.value);
+
+  let added = 0;
+  const subjectIds = new Map<string, string>();
+  for (const s of allCatalogueSubjects()) {
+    let id: string | undefined = (await auth.q(`SELECT id FROM subjects WHERE code = $1`, [s.code])).rows[0]?.id;
+    if (!id) {
+      const ins = await auth.q(
+        `INSERT INTO subjects (code, name) VALUES ($1,$2) ON CONFLICT (code) DO NOTHING RETURNING id`,
+        [s.code, s.name],
+      );
+      if (ins.rows[0]) { id = ins.rows[0].id; added += 1; }
+      else id = (await auth.q(`SELECT id FROM subjects WHERE code = $1`, [s.code])).rows[0]?.id;
+    }
+    if (id) subjectIds.set(s.code, id);
+  }
+
+  let linked = 0;
+  if (body.linkClasses !== false) {
+    for (const level of levels) {
+      const classes = (await auth.q(`SELECT id FROM classes WHERE level = $1`, [level])).rows;
+      for (const cls of classes) {
+        for (const s of SUBJECT_CATALOGUE[level]) {
+          const sid = subjectIds.get(s.code);
+          if (!sid) continue;
+          const r = await auth.q(
+            `INSERT INTO class_subjects (class_id, subject_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+            [cls.id, sid],
+          );
+          linked += r.rowCount ?? 0;
+        }
+      }
+    }
+  }
+
+  await audit(auth.q, auth.userId, 'subject_catalogue_seeded', 'subject', null, { levels, added, linked }, req.ip);
+  res.json({ added, linked, levels });
 }));
 
 // ── Class-subject links ────────────────────────────────────────────────────

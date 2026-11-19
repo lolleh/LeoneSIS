@@ -41,9 +41,16 @@ NPSE/BECE/WASSCE exam types, national districts/regions, and WAEC-style grading.
 ### Feature modules (all implemented & tested)
 
 - **Platform console** — register schools (auto-provisioning), suspend/reactivate, cross-school dashboard, audit log
-- **Students** — registration with auto admission numbers (`YYYY/0001`), CSV import, transfer/promotion, guardians, documents
-- **Staff & users** — admin/teacher accounts, password resets, activation, audit trail
+- **Students** — enrollment into PS / JSS / SSS with auto admission numbers (`YYYY/0001`),
+  student + parent portal accounts created in the same workflow, multi-child parent
+  linking, CSV import, transfer/promotion, guardians, documents
+- **Staff & users** — admin/teacher accounts, qualifications, certificate uploads
+  (PDF/image) with view/delete, password resets, activation, audit trail
 - **Academics** — years, terms, classes, streams, subjects, teacher assignments, promotion chains
+- **School structure** — canonical Sierra Leone 6+3+3 classes (PS Class 1–6, JSS 1–3,
+  SSS 1–3) and a starter PS/JSS/SSS subject catalogue; both seed idempotently from
+  the "Subjects & Structure" page
+- **Parent portal** — switch between linked children to view one child's data at a time
 - **Attendance** — per-session roster marking, duplicate-safe upserts, automatic absence notifications to parents, per-class reports
 - **Examinations** — weighted assessment definitions, draft → submit → approve → publish workflow, report cards with class ranking, editable WAEC-style grade boundaries
 - **Library** — PDF upload (max 30 MB), in-browser PDF.js reader, download permissions, tenant-scoped file storage

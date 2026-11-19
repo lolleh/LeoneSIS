@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Loading, Modal, Select, Table, Textarea, Toast } from '../components/ui';
 import { GraduationCap, Plus, Search, Upload, ArrowRightLeft, ArrowUpRight } from 'lucide-react';
+import EnrollmentModal from '../components/EnrollmentModal';
 
 interface ClassOpt { id: string; name: string; streams: { id: string; name: string }[] }
 
@@ -50,7 +51,7 @@ export default function StudentsPage() {
         <div className="flex gap-2">
           <Button variant="secondary" onClick={() => setShowPromote(true)}><ArrowUpRight size={15} /> Promote class</Button>
           <Button variant="secondary" onClick={() => setShowImport(true)}><Upload size={15} /> Import CSV</Button>
-          <Button onClick={() => setShowRegister(true)}><Plus size={15} /> Register Student</Button>
+          <Button onClick={() => setShowRegister(true)}><Plus size={15} /> Enrol Student</Button>
         </div>
       </div>
 
@@ -86,112 +87,12 @@ export default function StudentsPage() {
         )}
       </Card>
 
-      {showRegister && <RegisterModal classes={classes} onClose={() => setShowRegister(false)} onDone={(msg) => { setShowRegister(false); setToast({ msg, tone: 'green' }); load(); }} />}
+      {showRegister && <EnrollmentModal classes={classes} onClose={() => setShowRegister(false)} onDone={(msg) => { setToast({ msg, tone: 'green' }); load(); }} />}
       {showImport && <ImportModal onClose={() => setShowImport(false)} onDone={(msg) => { setShowImport(false); setToast({ msg, tone: 'green' }); load(); }} />}
       {showPromote && <PromoteClassModal classes={classes} onClose={() => setShowPromote(false)} onDone={(msg) => { setShowPromote(false); setToast({ msg, tone: 'green' }); load(); }} />}
       {detail && <StudentDetailModal student={detail} classes={classes} onClose={() => setDetail(null)} onMoved={() => { setDetail(null); setToast({ msg: 'Student moved', tone: 'green' }); load(); }} />}
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
-  );
-}
-
-function RegisterModal({ classes, onClose, onDone }: { classes: ClassOpt[]; onClose: () => void; onDone: (msg: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [creds, setCreds] = useState<string | null>(null);
-  const [f, setF] = useState({
-    firstName: '', middleName: '', lastName: '', gender: 'female', dateOfBirth: '',
-    classId: '', streamId: '', address: '', phone: '', previousSchool: '',
-    createAccount: true, gFirst: '', gLast: '', gRelationship: 'mother', gPhone: '',
-  });
-  const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
-  const selectedClass = classes.find((c) => c.id === f.classId);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(''); setBusy(true);
-    try {
-      const body: any = {
-        firstName: f.firstName, middleName: f.middleName || undefined, lastName: f.lastName,
-        gender: f.gender, dateOfBirth: f.dateOfBirth || undefined,
-        classId: f.classId || undefined, streamId: f.streamId || undefined,
-        address: f.address || undefined, phone: f.phone || undefined,
-        previousSchool: f.previousSchool || undefined, createAccount: f.createAccount,
-      };
-      if (f.gFirst && f.gLast) {
-        body.guardians = [{ firstName: f.gFirst, lastName: f.gLast, relationship: f.gRelationship, phone: f.gPhone || undefined }];
-      }
-      const res = await api<any>('POST', '/students', body);
-      const bits: string[] = [];
-      if (res.credentials?.username) bits.push(`Student login: ${res.credentials.username} / ${res.credentials.password}`);
-      if (res.guardians?.[0]?.username) bits.push(`Parent login: ${res.guardians[0].username} / ${res.guardians[0].password}`);
-      setCreds(bits.join(' · '));
-      onDone(`Student ${res.student.admission_no} registered.`);
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
-  };
-
-  return (
-    <Modal title="Register new student" onClose={onClose} wide>
-      {creds ? (
-        <div className="space-y-4">
-          <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-100">{creds}</div>
-          <Button onClick={() => window.location.reload()}>Done</Button>
-        </div>
-      ) : (
-        <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="First name" required><Input value={f.firstName} onChange={(e) => set('firstName', e.target.value)} required /></Field>
-          <Field label="Middle name"><Input value={f.middleName} onChange={(e) => set('middleName', e.target.value)} /></Field>
-          <Field label="Last name" required><Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} required /></Field>
-          <Field label="Gender">
-            <Select value={f.gender} onChange={(e) => set('gender', e.target.value)}>
-              <option value="female">Female</option><option value="male">Male</option><option value="other">Other</option>
-            </Select>
-          </Field>
-          <Field label="Date of birth"><Input type="date" value={f.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} /></Field>
-          <Field label="Class">
-            <Select value={f.classId} onChange={(e) => { set('classId', e.target.value); set('streamId', ''); }}>
-              <option value="">— Select class —</option>
-              {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
-          </Field>
-          {selectedClass && selectedClass.streams?.length > 0 && (
-            <Field label="Stream">
-              <Select value={f.streamId} onChange={(e) => set('streamId', e.target.value)}>
-                <option value="">— No stream —</option>
-                {selectedClass.streams.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </Select>
-            </Field>
-          )}
-          <Field label="Home address"><Input value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
-          <Field label="Phone"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
-          <Field label="Previous school"><Input value={f.previousSchool} onChange={(e) => set('previousSchool', e.target.value)} /></Field>
-          <label className="flex items-center gap-2 self-end text-xs font-medium text-slate-600">
-            <input type="checkbox" checked={f.createAccount} onChange={(e) => set('createAccount', e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
-            Create student portal account
-          </label>
-
-          <div className="col-span-full mt-2 border-t border-slate-100 pt-4">
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Parent / Guardian (optional)</h4>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Guardian first name"><Input value={f.gFirst} onChange={(e) => set('gFirst', e.target.value)} /></Field>
-              <Field label="Guardian last name"><Input value={f.gLast} onChange={(e) => set('gLast', e.target.value)} /></Field>
-              <Field label="Relationship">
-                <Select value={f.gRelationship} onChange={(e) => set('gRelationship', e.target.value)}>
-                  <option value="mother">Mother</option><option value="father">Father</option><option value="guardian">Guardian</option>
-                </Select>
-              </Field>
-              <Field label="Guardian phone"><Input value={f.gPhone} onChange={(e) => set('gPhone', e.target.value)} /></Field>
-            </div>
-          </div>
-
-          {error && <div className="col-span-full rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
-          <div className="col-span-full flex justify-end gap-2">
-            <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={busy}>Register</Button>
-          </div>
-        </form>
-      )}
-    </Modal>
   );
 }
 

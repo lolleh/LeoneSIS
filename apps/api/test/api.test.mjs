@@ -425,3 +425,129 @@ test('school logo upload: admin sets it, login page can fetch it publicly', asyn
   // Remove again to keep state clean
   await api('DELETE', '/school/logo', { token: adminToken, expect: 200 });
 });
+
+// ── Enrollment, structure, teacher profiles (NextSIS 6+3+3) ────────────────
+
+test('standard PS/JSS/SSS structure and Sierra Leone subject catalogue seed idempotently', async () => {
+  const { data: ref } = await api('GET', '/academics/reference', { token: adminToken, expect: 200 });
+  assert.deepEqual(ref.levels.map((l) => l.value), ['primary', 'jss', 'sss']);
+  assert.equal(ref.levels[0].classes.length, 6);
+  assert.equal(ref.levels[1].classes.length, 3);
+  assert.equal(ref.levels[2].classes.length, 3);
+  assert.ok(ref.subjects.primary.some((s) => s.code === 'ENG'));
+  assert.ok(ref.subjects.jss.some((s) => s.code === 'SCI'));
+  assert.ok(ref.subjects.sss.some((s) => s.code === 'WASSCE' || s.code === 'BIO'));
+
+  const first = await api('POST', '/academics/classes/seed', { token: adminToken, body: {}, expect: 200 });
+  assert.ok(first.data.created >= 10, 'creates the missing standard classes');
+  const again = await api('POST', '/academics/classes/seed', { token: adminToken, body: {}, expect: 200 });
+  assert.equal(again.data.created, 0, 'seeding twice creates nothing');
+
+  const { data: classes } = await api('GET', '/academics/classes', { token: adminToken, expect: 200 });
+  for (const name of ['Class 1', 'Class 6', 'JSS 1', 'JSS 3', 'SSS 1', 'SSS 3']) {
+    assert.ok(classes.classes.some((c) => c.name === name), `${name} exists`);
+  }
+  assert.equal(classes.classes.find((c) => c.name === 'Class 4').level, 'primary');
+  assert.equal(classes.classes.find((c) => c.name === 'SSS 2').level, 'sss');
+
+  const sub = await api('POST', '/academics/subjects/seed', { token: adminToken, body: {}, expect: 200 });
+  assert.ok(sub.data.linked > 0, 'catalogue subjects linked to classes');
+  const subAgain = await api('POST', '/academics/subjects/seed', { token: adminToken, body: {}, expect: 200 });
+  assert.equal(subAgain.data.added, 0, 'subject seeding is idempotent');
+});
+
+test('enrollment creates student + parent accounts, and one parent can switch between children', async () => {
+  const { data: classes } = await api('GET', '/academics/classes', { token: adminToken, expect: 200 });
+  const ps1 = classes.classes.find((c) => c.name === 'Class 1');
+  const sss1 = classes.classes.find((c) => c.name === 'SSS 1');
+
+  // Category must match the class's actual level.
+  await api('POST', '/students/enroll', {
+    token: adminToken, expect: 400,
+    body: { firstName: 'Wrong', lastName: 'Level', level: 'sss', classId: ps1.id, guardianMode: 'none' },
+  });
+
+  const enrolledA = await api('POST', '/students/enroll', {
+    token: adminToken, expect: 201,
+    body: {
+      firstName: 'Aminata', lastName: 'Sesay', gender: 'female', level: 'primary', classId: ps1.id,
+      createStudentAccount: true, guardianMode: 'new', createGuardianAccount: true,
+      guardianFirstName: 'Zainab', guardianLastName: 'Sesay', guardianRelationship: 'mother',
+    },
+  });
+  assert.ok(enrolledA.data.student.admission_no);
+  assert.ok(enrolledA.data.credentials.username && enrolledA.data.credentials.password);
+  assert.ok(enrolledA.data.guardianCredentials.username);
+
+  // Second child enrolled with the SAME parent — multi-child family.
+  const enrolledB = await api('POST', '/students/enroll', {
+    token: adminToken, expect: 201,
+    body: {
+      firstName: 'Mohamed', lastName: 'Sesay', gender: 'male', level: 'sss', classId: sss1.id,
+      createStudentAccount: true, guardianMode: 'existing',
+      guardianId: enrolledA.data.guardian.id, guardianRelationship: 'mother',
+    },
+  });
+  assert.ok(enrolledB.data.student.id);
+  assert.equal(enrolledB.data.guardian.id, enrolledA.data.guardian.id);
+
+  // The newly created student and parent accounts can log in.
+  const st = await api('POST', '/auth/login', {
+    expect: 200,
+    body: { school: process.env.TEST_SCHOOL_CODE, identifier: enrolledA.data.credentials.username, password: enrolledA.data.credentials.password },
+  });
+  assert.equal(st.data.user.role, 'student');
+  const pa = await api('POST', '/auth/login', {
+    expect: 200,
+    body: { school: process.env.TEST_SCHOOL_CODE, identifier: enrolledA.data.guardianCredentials.username, password: enrolledA.data.guardianCredentials.password },
+  });
+  assert.equal(pa.data.user.role, 'parent');
+
+  const all = await api('GET', '/school/dashboard', { token: pa.data.accessToken, expect: 200 });
+  assert.equal(all.data.children.length, 2);
+  const one = await api('GET', `/school/dashboard?studentId=${enrolledB.data.student.id}`, {
+    token: pa.data.accessToken, expect: 200,
+  });
+  assert.equal(one.data.children.length, 1);
+  assert.equal(one.data.children[0].id, enrolledB.data.student.id);
+  assert.equal(one.data.selectedStudentId, enrolledB.data.student.id);
+  assert.equal(one.data.allChildren.length, 2);
+});
+
+test('teacher accounts carry qualifications and certificate uploads', async () => {
+  const uniq = unique();
+  const created = await api('POST', '/users', {
+    token: adminToken, expect: 201,
+    body: {
+      username: `teacher_${uniq}`, password: 'Teach@Passw0rd!', fullName: 'Qualified Teacher',
+      role: 'teacher', qualifications: 'B.Ed. Mathematics, Fourah Bay College, 2018',
+    },
+  });
+  const uid = created.data.user.id;
+  assert.equal(created.data.user.qualifications, 'B.Ed. Mathematics, Fourah Bay College, 2018');
+
+  // Minimal valid PDF.
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+  const form = new FormData();
+  form.append('certificate', new Blob([pdf], { type: 'application/pdf' }), 'teaching-degree.pdf');
+  form.append('title', 'Teaching Degree');
+  const up = await fetch(`${BASE}/users/${uid}/certificates`, {
+    method: 'POST', headers: { authorization: `Bearer ${adminToken}` }, body: form,
+  });
+  assert.equal(up.status, 201);
+  const cert = await up.json();
+
+  const profile = await api('GET', `/users/${uid}/profile`, { token: adminToken, expect: 200 });
+  assert.equal(profile.data.user.qualifications, 'B.Ed. Mathematics, Fourah Bay College, 2018');
+  assert.equal(profile.data.certificates.length, 1);
+  assert.equal(profile.data.certificates[0].title, 'Teaching Degree');
+
+  const file = await fetch(BASE + cert.certificate.url.replace(/^\/api/, ''), {
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(file.status, 200);
+
+  await api('DELETE', `/users/${uid}/certificates/${cert.certificate.id}`, { token: adminToken, expect: 200 });
+  const empty = await api('GET', `/users/${uid}/profile`, { token: adminToken, expect: 200 });
+  assert.equal(empty.data.certificates.length, 0);
+});

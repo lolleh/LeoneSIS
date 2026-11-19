@@ -87,7 +87,41 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
 - ✅ Session revocation: admin password reset or suspension revokes refresh tokens
 - ✅ Bulk class promotion UI (uses `POST /students/promote`)
 
+## Phase 7 — Sierra Leone structure, enrollment & teacher profiles (implemented & E2E-tested)
+- ✅ Canonical 6+3+3 structure: **PS** Class 1–6, **JSS** JSS 1–3, **SSS** SSS 1–3
+  (`apps/api/src/data/sierraLeone.ts`), exposed at `GET /api/academics/reference`
+- ✅ Idempotent class seeding (`POST /api/academics/classes/seed`) creates missing
+  standard classes, assigns the correct level, and wires the promotion chain;
+  existing class names are never renamed
+- ✅ Starter subject catalogue for PS / JSS / SSS based on the national curriculum
+  and WAEC (BECE/WASSCE) subjects, with core-subject markers;
+  `POST /api/academics/subjects/seed` adds missing subjects by code and links them
+  to the classes of that level — safe to run repeatedly
+- ✅ New "Subjects & Structure" page (admin/teacher) with per-level tabs, seed buttons
+  and an explicit note to confirm against current MoE requirements
+- ✅ Full enrollment workflow (`POST /api/students/enroll`): category + matching class
+  validation, admission number, optional custom or generated student credentials,
+  and a parent created **or linked** in the same transaction; a parent can be linked
+  to any number of children
+- ✅ Enrollment form in StudentsPage: 4 sections (category, student, account, parent),
+  class options filtered by category, "New / Existing / None" parent modes, credentials
+  shown once
+- ✅ Parent dashboard student switcher: `GET /api/school/dashboard?studentId=…`
+  returns a single child plus the full `allChildren` list; the UI defaults to the
+  first child and refetches on selection (no-param response unchanged)
+- ✅ Teacher profiles: `qualifications` column plus multiple `teacher_certificates`
+  uploads (PDF/image, 5 MB each) with view/delete endpoints; create form and profile
+  modal in UsersPage; qualifications shown in the staff list
+- ✅ Fixed pre-existing `PATCH /academics/classes/:id` bug (referenced a non-existent
+  `updated_at` column)
+- ✅ E2E suite expanded from 20 → 23 tests (all passing)
+
 ## Remaining / Known limitations (honest)
+- ⬜ The subject catalogue is a starter list — schools must confirm it against their
+  current Ministry of Education curriculum; it is not an official MoE publication
+- ⬜ Admission numbers still use an annual `COUNT(*)` sequence, so concurrent
+  enrollments could theoretically collide
+- ⬜ Certificate uploads are stored on local disk (not object storage)
 - ⬜ Student photo upload (documents table exists; photo slot on profile)
 - ⬜ Per-student invoice PDF/receipt printing (payment data is on screen only)
 - ⬜ Online payments (Orange Money / Africell Money recorded manually, no gateway call)

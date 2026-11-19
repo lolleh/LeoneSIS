@@ -276,7 +276,25 @@ router.get('/dashboard', ah(async (req, res) => {
     auth.q(`SELECT id, title, created_at FROM announcements WHERE audience IN ('all','parents') ORDER BY created_at DESC LIMIT 5`),
     auth.q(`SELECT COUNT(*)::int AS n FROM notifications WHERE user_id=$1 AND read_at IS NULL`, [auth.userId]),
   ]);
-  res.json({ role: 'parent', children: perChild, announcements: announcements.rows, unreadNotifications: unread.rows[0].n });
+
+  // A parent with several children can ask to see one at a time. Without a
+  // valid studentId the full list is returned (backwards compatible).
+  const requested = typeof req.query.studentId === 'string' ? req.query.studentId : null;
+  const selectedStudentId = requested && perChild.some((c: any) => c.id === requested) ? requested : null;
+  const visibleChildren = selectedStudentId ? perChild.filter((c: any) => c.id === selectedStudentId) : perChild;
+  const allChildren = perChild.map((c: any) => ({
+    id: c.id, first_name: c.first_name, last_name: c.last_name,
+    admission_no: c.admission_no, class_name: c.class_name,
+  }));
+
+  res.json({
+    role: 'parent',
+    children: visibleChildren,
+    selectedStudentId,
+    allChildren,
+    announcements: announcements.rows,
+    unreadNotifications: unread.rows[0].n,
+  });
 }));
 
 export default router;

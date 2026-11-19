@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { Card, CardHeader, Loading, StatCard, Badge, EmptyState } from '../components/ui';
+import { Card, CardHeader, Loading, StatCard, Badge, EmptyState, Select } from '../components/ui';
 import {
   Users, GraduationCap, UserRound, CalendarCheck, ClipboardList, BookOpen, AlertTriangle, CheckCircle2, Clock,
 } from 'lucide-react';
@@ -216,15 +216,64 @@ export default function DashboardPage() {
   }
 
   // ── PARENT ──
+  return <ParentDashboard data={data} firstName={firstName} />;
+}
+
+/** Parent home: a switcher shows one child's data at a time. */
+function ParentDashboard({ data, firstName }: { data: any; firstName: string }) {
+  const [view, setView] = useState<any>(data);
+  const [selected, setSelected] = useState<string>(
+    data.selectedStudentId ?? data.allChildren?.[0]?.id ?? '',
+  );
+  const [loading, setLoading] = useState(false);
+  const children: any[] = view.children ?? [];
+  const allChildren: any[] = view.allChildren ?? [];
+
+  // With no explicit selection the API returns every child; narrow to the
+  // first one so a parent always sees a single child at a time.
+  useEffect(() => {
+    if (data.selectedStudentId || !data.allChildren?.length) return;
+    const first = data.allChildren[0].id;
+    api<any>('GET', `/school/dashboard?studentId=${encodeURIComponent(first)}`)
+      .then((d) => setView(d)).catch(() => undefined);
+  }, [data]);
+
+  const choose = async (id: string) => {
+    setSelected(id);
+    setLoading(true);
+    try {
+      const next = await api<any>('GET', `/school/dashboard?studentId=${encodeURIComponent(id)}`);
+      setView(next);
+    } finally { setLoading(false); }
+  };
+
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold text-slate-900">Welcome, <span className="bg-gradient-to-r from-mint-600 to-plum-600 bg-clip-text text-transparent">{firstName}</span></h1>
         <p className="text-sm text-slate-500">Monitor your children's school life.</p>
       </div>
+
+      {allChildren.length > 0 && (
+        <Card className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Viewing child</span>
+          <Select value={selected} onChange={(e) => choose(e.target.value)} className="min-w-[240px] max-w-sm">
+            {allChildren.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.first_name} {c.last_name} — {c.class_name ?? 'No class'}
+              </option>
+            ))}
+          </Select>
+          {loading && <span className="text-xs text-slate-400">Loading…</span>}
+          <span className="ml-auto text-xs text-slate-400">
+            {allChildren.length} linked child{allChildren.length !== 1 ? 'ren' : ''}
+          </span>
+        </Card>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-2">
-        {data.children.length === 0 && <Card className="lg:col-span-2"><EmptyState icon={<UserRound size={20} />} title="No children linked yet" subtitle="Contact the school office to link your children." /></Card>}
-        {data.children.map((c: any) => (
+        {children.length === 0 && <Card className="lg:col-span-2"><EmptyState icon={<UserRound size={20} />} title="No children linked yet" subtitle="Contact the school office to link your children." /></Card>}
+        {children.map((c: any) => (
           <Card key={c.id} className="p-5">
             <div className="mb-3 flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-mint-50 text-sm font-bold text-mint-700">

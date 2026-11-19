@@ -153,6 +153,160 @@ router.post('/', requireRole('admin'), ah(async (req, res) => {
   res.status(201).json(result);
 }));
 
+// ── Enrollment (PS / JSS / SSS) ────────────────────────────────────────────
+/**
+ * Full admission workflow: enrol a student into a PS/JSS/SSS class, create
+ * their portal account, and either create a parent account or link an
+ * existing parent (who may already have other children). Returns every
+ * generated credential exactly once.
+ */
+const enrollSchema = z.object({
+  firstName: z.string().min(1).max(60),
+  middleName: z.string().max(60).optional(),
+  lastName: z.string().min(1).max(60),
+  gender: z.enum(['male', 'female', 'other']).optional(),
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  nationality: z.string().max(60).optional(),
+  address: z.string().max(240).optional(),
+  phone: z.string().max(30).optional(),
+  email: z.string().email().optional(),
+  level: z.enum(['primary', 'jss', 'sss']),
+  classId: z.string().uuid(),
+  streamId: z.string().uuid().optional(),
+  admissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  previousSchool: z.string().max(120).optional(),
+  createStudentAccount: z.boolean().default(true),
+  studentUsername: z.string().min(4).max(40).regex(/^[a-zA-Z0-9._-]+$/, 'letters, digits, dot, dash, underscore only').optional(),
+  studentPassword: z.string().min(8).max(72).optional(),
+  guardianMode: z.enum(['new', 'existing', 'none']).default('none'),
+  guardianId: z.string().uuid().optional(),
+  guardianFirstName: z.string().min(1).max(60).optional(),
+  guardianLastName: z.string().min(1).max(60).optional(),
+  guardianRelationship: z.string().min(2).max(40).default('parent'),
+  guardianPhone: z.string().max(30).optional(),
+  guardianEmail: z.string().email().optional(),
+  guardianAddress: z.string().max(240).optional(),
+  createGuardianAccount: z.boolean().default(false),
+});
+
+router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const body = parseBody(enrollSchema, req.body);
+  if (body.guardianMode === 'existing' && !body.guardianId) throw bad('Select an existing parent');
+  if (body.guardianMode === 'new' && (!body.guardianFirstName || !body.guardianLastName)) {
+    throw bad('Enter the parent’s first and last name');
+  }
+  if (body.createStudentAccount && body.studentUsername && !body.studentPassword) {
+    throw bad('Enter a password for the student account (or leave both blank to auto-generate)');
+  }
+
+  const result = await (await import('../db/tenant.js')).withTenantTx(auth.dbName, async (client) => {
+    // The class must exist and belong to the chosen school category.
+    const cls = (await client.query(
+      `SELECT id, name, level FROM classes WHERE id = $1`, [body.classId],
+    )).rows[0];
+    if (!cls) throw notFound('Class not found');
+    if (cls.level !== body.level) {
+      throw bad(`${cls.name} is a ${String(cls.level).toUpperCase()} class, not ${body.level.toUpperCase()}`);
+    }
+    if (body.streamId) {
+      const stream = (await client.query(`SELECT id FROM streams WHERE id = $1 AND class_id = $2`, [body.streamId, body.classId])).rows[0];
+      if (!stream) throw bad('Stream does not belong to the selected class');
+    }
+    if (body.guardianMode === 'existing') {
+      const g = (await client.query(`SELECT id FROM guardians WHERE id = $1`, [body.guardianId])).rows[0];
+      if (!g) throw notFound('Parent not found');
+    }
+    if (body.studentUsername) {
+      const taken = (await client.query(`SELECT 1 FROM users WHERE username = $1`, [body.studentUsername])).rows[0];
+      if (taken) throw bad('That username is already taken in this school');
+    }
+
+    const year = new Date().getFullYear();
+    const seqRow = await client.query(`SELECT COUNT(*)::int AS n FROM students WHERE admission_no LIKE $1`, [`${year}/%`]);
+    const admissionNo = nextAdmissionNo(seqRow.rows[0].n + 1, year);
+
+    let studentUserId: string | null = null;
+    let studentUsername: string | null = null;
+    let studentPassword: string | null = null;
+    if (body.createStudentAccount) {
+      studentUsername = body.studentUsername ??
+        `${body.firstName.toLowerCase().replace(/[^a-z]/g, '').slice(0, 12)}.${admissionNo.replace('/', '')}`.slice(0, 40);
+      studentPassword = body.studentPassword ?? `Stu@${crypto.randomBytes(3).toString('hex')}`;
+      const hash = await bcrypt.hash(studentPassword, config.auth.bcryptRounds);
+      const u = await client.query(
+        `INSERT INTO users (username, password_hash, role, full_name) VALUES ($1,$2,'student',$3) RETURNING id`,
+        [studentUsername, hash, `${body.firstName} ${body.lastName}`],
+      );
+      studentUserId = u.rows[0].id;
+    }
+
+    const s = await client.query(
+      `INSERT INTO students (user_id, admission_no, first_name, middle_name, last_name, gender, date_of_birth,
+         nationality, address, phone, email, class_id, stream_id, admission_date, previous_school)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14, CURRENT_DATE),$15)
+       RETURNING *`,
+      [studentUserId, admissionNo, body.firstName, body.middleName ?? null, body.lastName, body.gender ?? null,
+       body.dateOfBirth ?? null, body.nationality ?? 'Sierra Leonean', body.address ?? null,
+       body.phone ?? null, body.email ?? null, body.classId, body.streamId ?? null,
+       body.admissionDate ?? null, body.previousSchool ?? null],
+    );
+    const student = s.rows[0];
+
+    let guardian: any = null;
+    let guardianCredentials: { username: string | null; password: string | null } | null = null;
+    if (body.guardianMode === 'existing') {
+      guardian = (await client.query(`SELECT * FROM guardians WHERE id = $1`, [body.guardianId])).rows[0];
+      await client.query(
+        `INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1,$2,$3)
+         ON CONFLICT (guardian_id, student_id) DO UPDATE SET relationship = EXCLUDED.relationship`,
+        [guardian.id, student.id, body.guardianRelationship],
+      );
+    } else if (body.guardianMode === 'new') {
+      let guardianUserId: string | null = null;
+      let username: string | null = null;
+      let password: string | null = null;
+      if (body.createGuardianAccount) {
+        username = `${(body.guardianFirstName ?? '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12)}.${admissionNo.replace('/', '')}`.slice(0, 40);
+        password = `Par@${crypto.randomBytes(3).toString('hex')}`;
+        const hash = await bcrypt.hash(password, config.auth.bcryptRounds);
+        const gu = await client.query(
+          `INSERT INTO users (username, email, phone, password_hash, role, full_name)
+           VALUES ($1,$2,$3,$4,'parent',$5) RETURNING id`,
+          [username, body.guardianEmail ?? null, body.guardianPhone ?? null, hash,
+           `${body.guardianFirstName} ${body.guardianLastName}`],
+        );
+        guardianUserId = gu.rows[0].id;
+        guardianCredentials = { username, password };
+      }
+      const gi = await client.query(
+        `INSERT INTO guardians (user_id, first_name, last_name, phone, email, address, occupation)
+         VALUES ($1,$2,$3,$4,$5,$6,'parent') RETURNING *`,
+        [guardianUserId, body.guardianFirstName, body.guardianLastName, body.guardianPhone ?? null,
+         body.guardianEmail ?? null, body.guardianAddress ?? null],
+      );
+      guardian = gi.rows[0];
+      await client.query(
+        `INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1,$2,$3)`,
+        [guardian.id, student.id, body.guardianRelationship],
+      );
+    }
+
+    return {
+      student,
+      className: cls.name,
+      level: body.level,
+      credentials: { username: studentUsername, password: studentPassword },
+      guardian,
+      guardianCredentials,
+    };
+  });
+
+  await audit(auth.q, auth.userId, 'student_enrolled', 'student', result.student.id,
+    { admissionNo: result.student.admission_no, level: result.level, class: result.className }, req.ip);
+  res.status(201).json(result);
+}));
+
 // ── CSV import ─────────────────────────────────────────────────────────────
 // Columns: first_name,last_name,middle_name,gender,date_of_birth,class (name),guardian_first,guardian_last,guardian_phone
 router.post('/import', requireRole('admin'), ah(async (req, res) => {

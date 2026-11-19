@@ -5,7 +5,7 @@ import { api } from '../api';
 import {
   LayoutDashboard, Users, UserRound, GraduationCap, BookOpen, CalendarCheck, ClipboardList,
   MessageSquare, Megaphone, Settings, LogOut, Bell, Menu, X, Building2, ListOrdered,
-  BarChart3, NotebookPen, CalendarRange, Wallet,
+  BarChart3, NotebookPen, CalendarRange, Wallet, ListTree,
 } from 'lucide-react';
 
 const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
@@ -15,6 +15,7 @@ const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
     { to: '/users', label: 'Staff & Users', icon: Users },
     { to: '/parents', label: 'Parents', icon: UserRound },
     { to: '/academics', label: 'Academics', icon: BookOpen },
+    { to: '/subjects', label: 'Subjects & Structure', icon: ListTree },
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/exams', label: 'Examinations', icon: ClipboardList },
     { to: '/reports', label: 'Analytics', icon: BarChart3 },
@@ -29,6 +30,7 @@ const NAV: Record<string, Array<{ to: string; label: string; icon: any }>> = {
   ],
   teacher: [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/subjects', label: 'Subjects & Structure', icon: ListTree },
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/exams', label: 'Examinations', icon: ClipboardList },
     { to: '/reports', label: 'Analytics', icon: BarChart3 },
