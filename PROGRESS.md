@@ -130,8 +130,8 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   of schools with a NextSIS account plus "Other School…", which reveals a free-text
   field only when selected; class, SSS stream and room selectors; room recorded on
   the student and shown in the list/profile
-- ✅ New parent accounts can be given a custom username and password in the
-  enrollment form (blank = auto-generated)
+- ✅ New parent accounts can be given a custom username and password both in the
+  enrollment form and in the Parents page "New guardian" flow (blank = auto-generated)
 - ✅ Parents page: "Link student" action attaches existing students to an existing
   parent (relationship selectable; already-linked children excluded)
 - ✅ E2E suite expanded from 23 → 24 tests (all passing)

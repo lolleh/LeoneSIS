@@ -40,6 +40,8 @@ const guardianSchema = z.object({
   address: z.string().max(240).optional(),
   occupation: z.string().max(80).optional(),
   createAccount: z.boolean().optional(),
+  username: z.string().min(4).max(40).regex(/^[a-zA-Z0-9._-]+$/, 'letters, digits, dot, dash, underscore only').optional(),
+  password: z.string().min(8).max(72).optional(),
   studentIds: z.array(z.string().uuid()).max(20).optional(),
   relationships: z.record(z.string()).optional(), // studentId -> relationship
 });
@@ -50,9 +52,14 @@ router.post('/', requireRole('admin'), ah(async (req, res) => {
   let userId: string | null = null;
   let credentials: { username: string; password: string } | null = null;
   if (body.createAccount) {
+    if (body.username && !body.password) throw bad('Enter a password for the parent account');
+    if (body.username) {
+      const taken = (await auth.q(`SELECT 1 FROM users WHERE username = $1`, [body.username])).rows[0];
+      if (taken) throw bad('That username is already taken in this school');
+    }
     const base = body.firstName.toLowerCase().replace(/[^a-z]/g, '').slice(0, 12) || 'parent';
-    const username = `${base}.${crypto.randomBytes(2).toString('hex')}`;
-    const password = `Par@${crypto.randomBytes(3).toString('hex')}`;
+    const username = body.username ?? `${base}.${crypto.randomBytes(2).toString('hex')}`;
+    const password = body.password ?? `Par@${crypto.randomBytes(3).toString('hex')}`;
     const hash = await bcrypt.hash(password, config.auth.bcryptRounds);
     const { rows } = await auth.q(
       `INSERT INTO users (username, email, phone, password_hash, role, full_name) VALUES ($1,$2,$3,$4,'parent',$5) RETURNING id`,

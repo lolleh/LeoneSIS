@@ -89,7 +89,10 @@ export default function ParentsPage() {
 }
 
 function CreateGuardianModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
-  const [f, setF] = useState({ firstName: '', lastName: '', phone: '', email: '', address: '', createAccount: false });
+  const [f, setF] = useState({
+    firstName: '', lastName: '', phone: '', email: '', address: '',
+    createAccount: false, username: '', password: '',
+  });
   const [students, setStudents] = useState<any[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -112,8 +115,11 @@ function CreateGuardianModal({ onClose, onDone }: { onClose: () => void; onDone:
     setBusy(true); setError('');
     try {
       const res = await api<any>('POST', '/parents', {
-        ...f,
-        email: f.email || undefined,
+        firstName: f.firstName, lastName: f.lastName, phone: f.phone || undefined,
+        email: f.email || undefined, address: f.address || undefined,
+        createAccount: f.createAccount,
+        username: f.createAccount && f.username.trim() ? f.username.trim() : undefined,
+        password: f.createAccount && f.password ? f.password : undefined,
         studentIds: [...selected],
       });
       setCreds(res.credentials ? `Portal account — username: ${res.credentials.username} · password: ${res.credentials.password}` : null);
@@ -139,6 +145,16 @@ function CreateGuardianModal({ onClose, onDone }: { onClose: () => void; onDone:
             <input type="checkbox" checked={f.createAccount} onChange={(e) => set('createAccount', e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
             Create parent portal account
           </label>
+          {f.createAccount && (
+            <>
+              <Field label="Parent username" hint="Leave blank to auto-generate">
+                <Input value={f.username} onChange={(e) => set('username', e.target.value)} placeholder="auto-generated" />
+              </Field>
+              <Field label="Parent password" hint="At least 8 characters — blank to auto-generate">
+                <Input value={f.password} onChange={(e) => set('password', e.target.value)} placeholder="auto-generated" minLength={8} />
+              </Field>
+            </>
+          )}
           <div className="col-span-full">
             <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Link children</h4>
             <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">

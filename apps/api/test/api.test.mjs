@@ -590,8 +590,12 @@ test('an existing student can be linked to an existing parent', async () => {
   const suffix = unique();
   const created = await api('POST', '/parents', {
     token: adminToken, expect: 201,
-    body: { firstName: 'Linked', lastName: `Parent${suffix}`, createAccount: true },
+    body: {
+      firstName: 'Linked', lastName: `Parent${suffix}`, createAccount: true,
+      username: `linked_${suffix}`, password: 'Parent@2026!',
+    },
   });
+  assert.equal(created.data.credentials.username, `linked_${suffix}`, 'custom parent username used');
   const guardianId = created.data.guardian.id;
 
   const { data: roster } = await api('GET', '/students?limit=500', { token: adminToken, expect: 200 });
