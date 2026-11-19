@@ -66,10 +66,10 @@ export default function LoginPage() {
       <div className="relative hidden flex-1 flex-col justify-between overflow-hidden p-12 lg:flex">
         <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
         <div className="pointer-events-none absolute bottom-10 right-0 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
-        <div className="relative flex items-center gap-3 text-white">
-          <img src="/nextsis-icon.png" alt="NextSIS" className="h-12 w-12 rounded-2xl shadow-lg ring-1 ring-white/15" />
+        <div className="relative flex items-center gap-4 text-white">
+          <img src="/nextsis-icon.png" alt="NextSIS" className="h-20 w-20 rounded-2xl shadow-lg ring-1 ring-white/15" />
           <div>
-            <div className="text-lg font-bold">NextSIS</div>
+            <div className="text-2xl font-bold">NextSIS</div>
             <div className="text-xs text-blue-200">Student Information System · Sierra Leone</div>
           </div>
         </div>
@@ -105,10 +105,10 @@ export default function LoginPage() {
       <div className="flex flex-1 items-center justify-center bg-slate-50 px-4 py-10 lg:m-6 lg:rounded-3xl lg:shadow-2xl">
         <div className="w-full max-w-md">
           <div className="mb-8 text-center lg:text-left">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg lg:mx-0" style={{ backgroundColor: accent }}>
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl shadow-lg lg:mx-0" style={{ backgroundColor: accent }}>
               {selected?.logo_path
                 ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full rounded-2xl bg-white object-contain p-1" />
-                : <img src="/nextsis-icon.png" alt="NextSIS" className="h-full w-full rounded-2xl object-cover" />}
+                : <img src="/nextsis-icon.png" alt="NextSIS" className="h-full w-full rounded-2xl bg-white object-contain p-1.5" />}
             </div>
             <h2 className="text-2xl font-bold text-slate-900">Sign in</h2>
             <p className="mt-1 text-sm text-slate-500">
