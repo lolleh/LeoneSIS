@@ -2,11 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
-import { Button, Card, Field, Input } from '../components/ui';
-import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, BookOpen, Users, Globe, Loader2 } from 'lucide-react';
+import { Button } from '../components/ui';
+import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, BookOpen, Users, Globe, Sparkles } from 'lucide-react';
 
 interface SchoolOption { code: string; name: string; logo_path: string | null; primary_color: string; education_level: string; district: string }
 
+/**
+ * NextSIS sign-in — "midnight aurora" theme.
+ * Cohesive dark canvas with slow-drifting colour glows, a frosted glass
+ * form card, and school-branded accents (the selected school's colour tints
+ * the CTA and its logo appears in the card header).
+ */
 export default function LoginPage() {
   const [schools, setSchools] = useState<SchoolOption[]>([]);
   const [selected, setSelected] = useState<SchoolOption | null>(null);
@@ -24,11 +30,16 @@ export default function LoginPage() {
 
   useEffect(() => {
     api<{ schools: SchoolOption[] }>('GET', '/auth/schools').then((d) => setSchools(d.schools)).catch(() => undefined);
-    const stored = localStorage.getItem('sis_school_code');
-    const prefill = stored ? schools.find((s) => s.code === stored) : null;
-    if (prefill) setSelected(prefill);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Preselect the remembered school once the list has loaded.
+  useEffect(() => {
+    if (selected || schools.length === 0) return;
+    const stored = localStorage.getItem('sis_school_code');
+    if (!stored) return;
+    const s = schools.find((x) => x.code === stored);
+    if (s) setSelected(s);
+  }, [schools, selected]);
 
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!dropRef.current?.contains(e.target as Node)) setDropOpen(false); };
@@ -58,114 +69,153 @@ export default function LoginPage() {
     }
   };
 
-  const accent = selected?.primary_color ?? '#1d4ed8';
+  const accent = selected?.primary_color ?? '#2563eb';
+  const inputCls =
+    'w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-slate-500 transition outline-none focus:border-blue-400/60 focus:bg-white/[0.09] focus:ring-4 focus:ring-blue-500/10';
+  const labelCls = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400';
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 lg:flex-row">
-      {/* Brand / marketing panel */}
-      <div className="relative hidden flex-1 flex-col justify-between overflow-hidden p-12 lg:flex">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-10 right-0 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
-        <div className="relative flex items-center gap-4 text-white">
-          <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-20 w-20" />
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#05070f] text-white lg:flex-row">
+      {/* ── Aurora background ──────────────────────────────────────────── */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="aurora-a absolute -left-48 -top-56 h-[36rem] w-[36rem] rounded-full bg-blue-600/35 blur-[120px]" />
+        <div className="aurora-b absolute -right-40 top-1/4 h-[32rem] w-[32rem] rounded-full bg-emerald-500/22 blur-[120px]" />
+        <div className="aurora-c absolute -bottom-40 left-1/3 h-[30rem] w-[30rem] rounded-full bg-amber-500/16 blur-[120px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(3,5,12,0.5)_80%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.6) 1px, transparent 1px)', backgroundSize: '56px 56px' }}
+        />
+      </div>
+
+      {/* ── Brand side ─────────────────────────────────────────────────── */}
+      <div className="relative z-10 hidden flex-1 flex-col justify-between p-8 lg:flex lg:p-12 xl:p-14">
+        <header className="hidden items-center gap-4 lg:flex">
+          <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-14 w-14 lg:h-16 lg:w-16" />
           <div>
-            <div className="text-2xl font-bold">NextSIS</div>
-            <div className="text-xs text-blue-200">Student Information System · Sierra Leone</div>
+            <div className="text-xl font-extrabold tracking-tight lg:text-2xl">NextSIS</div>
+            <div className="text-[11px] text-blue-200/80">Multi-School Student Information System</div>
           </div>
-        </div>
-        <div className="relative max-w-lg">
-          <h1 className="text-4xl font-extrabold leading-tight text-white">
-            One platform for every school.<br />
-            <span className="text-blue-400">Your data, fully yours.</span>
+        </header>
+
+        <div className="hidden max-w-2xl lg:block">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11px] font-medium text-blue-200 backdrop-blur">
+            <Sparkles size={12} className="text-amber-300" /> Built for Sierra Leone's schools
+          </span>
+          <h1 className="mt-6 text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
+            Every school,
+            <br />
+            one secure platform.
+            <br />
+            <span className="bg-gradient-to-r from-sky-300 via-blue-300 to-emerald-300 bg-clip-text text-transparent">
+              Your data, fully yours.
+            </span>
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-300">
-            Each school runs on its own isolated, dedicated database — students, attendance,
-            results, library and messaging — designed for government, mission, community
-            and private schools across Sierra Leone.
+          <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-400">
+            Each school runs on its own isolated database — students, attendance, results,
+            fees, library and messaging — for government, mission, community and private
+            schools across Sierra Leone.
           </p>
-          <div className="mt-8 grid grid-cols-3 gap-4">
+
+          <div className="mt-9 flex flex-wrap gap-x-8 gap-y-4">
             {[
-              { icon: <ShieldCheck size={18} />, label: 'Isolated tenant databases' },
-              { icon: <Users size={18} />, label: 'Teachers, parents & students' },
-              { icon: <BookOpen size={18} />, label: 'Digital library built-in' },
+              { icon: <ShieldCheck size={15} />, label: 'Isolated database per school', tint: 'text-blue-300 bg-blue-500/15' },
+              { icon: <Users size={15} />, label: 'Staff, parents & students', tint: 'text-emerald-300 bg-emerald-500/15' },
+              { icon: <BookOpen size={15} />, label: 'Results, fees & library built-in', tint: 'text-amber-300 bg-amber-500/15' },
             ].map((f) => (
-              <div key={f.label} className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 backdrop-blur">
-                <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/20 text-blue-300">{f.icon}</div>
-                <div className="text-[11px] font-medium leading-snug text-slate-300">{f.label}</div>
+              <div key={f.label} className="flex items-center gap-3">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${f.tint}`}>{f.icon}</span>
+                <span className="text-xs font-medium text-slate-300">{f.label}</span>
               </div>
             ))}
           </div>
         </div>
-        <div className="relative text-[11px] text-slate-400">
-          <Globe size={12} className="mr-1 inline" /> Africa/Freetown · SLE · English
-        </div>
+
+        <footer className="hidden items-center gap-2 text-[11px] text-slate-500 lg:flex">
+          <Globe size={12} /> Africa/Freetown (UTC+0) · SLE · English
+          <span className="mx-2 text-slate-700">|</span>
+          © {new Date().getFullYear()} NextSIS
+        </footer>
       </div>
 
-      {/* Login card */}
-      <div className="flex flex-1 items-center justify-center bg-slate-50 px-4 py-10 lg:m-6 lg:rounded-3xl lg:shadow-2xl">
-        <div className="w-full max-w-md">
-          <div className="mb-8 text-center lg:text-left">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl shadow-lg lg:mx-0" style={{ backgroundColor: accent }}>
-              {selected?.logo_path
-                ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full rounded-2xl bg-white object-contain p-1" />
-                : <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-full w-full rounded-2xl bg-white object-contain p-1.5" />}
-            </div>
-            <h2 className="text-2xl font-bold text-slate-900">Sign in</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              {selected ? `Welcome to ${selected.name}` : 'Select your school to continue'}
-            </p>
+      {/* ── Sign-in side ───────────────────────────────────────────────── */}
+      <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10 lg:py-14">
+        <div className="w-full max-w-[26rem]">
+          {/* Compact brand for mobile */}
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <img src="/nextsis-icon.png?v=2" alt="" className="h-11 w-11" />
+            <div className="text-lg font-extrabold tracking-tight">NextSIS</div>
           </div>
 
-          <Card className="p-6">
+          <div className="ns-enter rounded-[28px] border border-white/10 bg-white/[0.045] p-7 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+            {/* Card header */}
+            <div className="mb-6 flex items-center gap-3.5">
+              <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg" style={{ width: 52, height: 52 }}>
+                {selected?.logo_path
+                  ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full object-contain p-1" />
+                  : <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-full w-full object-contain p-1.5" />}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight">Welcome back</h2>
+                <p className="truncate text-xs text-slate-400">
+                  {selected ? `Sign in to ${selected.name}` : 'Select your school to continue'}
+                </p>
+              </div>
+            </div>
+
             <form onSubmit={submit} className="space-y-4">
               {/* School selector */}
-              <Field label="School" required>
+              <div>
+                <label className={labelCls}>School <span className="text-red-400">*</span></label>
                 <div ref={dropRef} className="relative">
                   <button
                     type="button"
                     onClick={() => { setDropOpen((o) => !o); setQuery(''); }}
-                    className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-left text-sm text-slate-800 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-left text-sm transition hover:border-white/20 focus:border-blue-400/60 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
                   >
-                    <span className="flex items-center gap-2 truncate">
+                    <span className="flex min-w-0 items-center gap-2.5">
                       {selected ? (
                         <>
-                          <span className="flex h-6 w-6 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: selected.primary_color }}>
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: selected.primary_color }}>
                             {selected.name.slice(0, 2).toUpperCase()}
                           </span>
-                          <span className="truncate">{selected.name}</span>
-                          <span className="text-[10px] text-slate-400">{selected.code}</span>
+                          <span className="truncate font-medium text-white">{selected.name}</span>
+                          <span className="shrink-0 font-mono text-[10px] text-slate-500">{selected.code}</span>
                         </>
-                      ) : <span className="text-slate-400">Choose your school…</span>}
+                      ) : <span className="text-slate-500">Choose your school…</span>}
                     </span>
-                    <ChevronDown size={16} className={`text-slate-400 transition ${dropOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown size={16} className={`shrink-0 text-slate-400 transition ${dropOpen ? 'rotate-180' : ''}`} />
                   </button>
+
                   {dropOpen && (
-                    <div className="absolute z-10 mt-1.5 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                      <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
-                        <Search size={14} className="text-slate-400" />
+                    <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border border-white/10 bg-slate-950/95 shadow-2xl backdrop-blur-xl">
+                      <div className="flex items-center gap-2 border-b border-white/10 px-3.5 py-2.5">
+                        <Search size={14} className="text-slate-500" />
                         <input
                           autoFocus
                           value={query}
                           onChange={(e) => setQuery(e.target.value)}
-                          placeholder="Search school name or code…"
-                          className="w-full text-sm outline-none"
+                          placeholder="Search name or code…"
+                          className="w-full bg-transparent text-sm text-white placeholder:text-slate-600 outline-none"
                         />
                       </div>
-                      <div className="max-h-60 overflow-y-auto py-1">
-                        {filtered.length === 0 && <div className="px-4 py-6 text-center text-xs text-slate-400">No schools found</div>}
+                      <div className="max-h-60 overflow-y-auto py-1.5">
+                        {filtered.length === 0 && (
+                          <div className="px-4 py-6 text-center text-xs text-slate-500">No schools found</div>
+                        )}
                         {filtered.map((s) => (
                           <button
                             key={s.code}
                             type="button"
                             onClick={() => { setSelected(s); setDropOpen(false); }}
-                            className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-slate-50 ${selected?.code === s.code ? 'bg-blue-50/60' : ''}`}
+                            className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-white/[0.06] ${selected?.code === s.code ? 'bg-blue-500/15' : ''}`}
                           >
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: s.primary_color }}>
                               {s.name.slice(0, 2).toUpperCase()}
                             </span>
                             <span className="min-w-0">
-                              <span className="block truncate font-medium text-slate-800">{s.name}</span>
-                              <span className="block text-[10px] text-slate-400">{s.district || s.education_level} · {s.code}</span>
+                              <span className="block truncate text-sm font-medium text-white">{s.name}</span>
+                              <span className="block text-[10px] text-slate-500">{s.district || s.education_level} · {s.code}</span>
                             </span>
                           </button>
                         ))}
@@ -173,60 +223,91 @@ export default function LoginPage() {
                     </div>
                   )}
                 </div>
-              </Field>
+              </div>
 
-              <Field label="Username, email or student ID" required>
-                <Input
+              {/* Identifier */}
+              <div>
+                <label className={labelCls}>Username, email or student ID <span className="text-red-400">*</span></label>
+                <input
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. fatmata.20260001 or headteacher@school.sl"
+                  placeholder="e.g. fatmata.20260001"
                   autoComplete="username"
                   required
+                  className={inputCls}
                 />
-              </Field>
+              </div>
 
-              <Field label="Password" required>
+              {/* Password */}
+              <div>
+                <label className={labelCls}>Password <span className="text-red-400">*</span></label>
                 <div className="relative">
-                  <Input
+                  <input
                     type={showPw ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Your password"
                     autoComplete="current-password"
                     required
+                    className={`${inputCls} pr-12`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-slate-300"
                     aria-label={showPw ? 'Hide password' : 'Show password'}
                   >
-                    {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
-              </Field>
+              </div>
 
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-                  <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              {/* Remember + forgot */}
+              <div className="flex items-center justify-between pt-0.5">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                    className="h-4 w-4 rounded border-white/20 bg-white/10 accent-blue-500"
+                  />
                   Remember my school
                 </label>
-                <Link to="/forgot-password" className="text-xs font-semibold text-blue-700 hover:underline">Forgot password?</Link>
+                <Link to="/forgot-password" className="text-xs font-semibold text-blue-300 transition hover:text-blue-200 hover:underline">
+                  Forgot password?
+                </Link>
               </div>
 
               {error && (
-                <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 ring-1 ring-red-100">{error}</div>
+                <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-300">
+                  {error}
+                </div>
               )}
 
-              <Button type="submit" loading={busy} className="w-full" style={{ backgroundColor: accent }}>
+              <Button
+                type="submit"
+                loading={busy}
+                className="w-full py-3 text-[15px] tracking-wide"
+                style={{ backgroundColor: accent, boxShadow: `0 12px 32px -10px ${accent}80` }}
+              >
                 {busy ? 'Signing in…' : 'Sign in'}
               </Button>
             </form>
-          </Card>
+          </div>
 
-          <p className="mt-6 text-center text-[11px] leading-relaxed text-slate-400">
-            Platform administrator? <Link to="/platform-login" className="font-semibold text-slate-500 hover:underline">Sign in here</Link>
-          </p>
+          {/* Under-card links */}
+          <div className="ns-enter-delay mt-6 space-y-2.5 text-center text-xs">
+            <p className="flex items-center justify-center gap-1.5 text-slate-500">
+              <ShieldCheck size={13} className="text-emerald-400/80" />
+              School-scoped sessions · your data never leaves your school
+            </p>
+            <p className="text-slate-500">
+              Platform administrator?{' '}
+              <Link to="/platform-login" className="font-semibold text-slate-300 transition hover:text-white hover:underline">
+                Sign in here
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>
