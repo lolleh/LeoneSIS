@@ -1,35 +1,42 @@
 /**
  * Student enrollment — the full admission workflow for the Sierra Leone
- * 6+3+3 structure. Picks PS / JSS / SSS, filters classes accordingly, creates
- * the student's portal account, and either creates a parent account or links
- * a parent who may already have other children.
+ * 6+3+3 structure. Picks PS / JSS / SSS, filters classes and rooms accordingly,
+ * creates the student's portal account, and either creates a parent account
+ * (with optional custom credentials) or links a parent who may already have
+ * other children.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { Button, Field, Input, Modal, Select } from './ui';
 
-interface ClassOpt { id: string; name: string; streams: { id: string; name: string }[] }
+interface ClassOpt { id: string; name: string; level?: string; streams: { id: string; name: string }[] }
 interface LevelDef { value: string; short: string; label: string; description: string; classes: string[]; classCount: number; subjectCount: number }
 interface ParentOpt { id: string; first_name: string; last_name: string; username: string | null; children?: any[] }
+interface RoomOpt { id: string; class_id: string; stream_id: string | null; name: string; stream_name: string | null }
+interface SchoolOpt { code: string; name: string; district?: string }
+
+const OTHER_SCHOOL = '__other_school__';
 
 export default function EnrollmentModal({
   classes, onClose, onDone,
 }: { classes: ClassOpt[]; onClose: () => void; onDone: (msg: string) => void }) {
   const [levels, setLevels] = useState<LevelDef[]>([]);
   const [parents, setParents] = useState<ParentOpt[]>([]);
+  const [schools, setSchools] = useState<SchoolOpt[]>([]);
+  const [rooms, setRooms] = useState<RoomOpt[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [creds, setCreds] = useState<string[] | null>(null);
 
   const [f, setF] = useState({
-    level: 'jss', classId: '', streamId: '',
+    level: 'primary', classId: '', streamId: '', roomId: '',
     firstName: '', middleName: '', lastName: '', gender: 'female', dateOfBirth: '',
-    address: '', phone: '', previousSchool: '',
+    address: '', phone: '', previousSchoolChoice: '', previousSchoolOther: '',
     createStudentAccount: true, studentUsername: '', studentPassword: '',
     guardianMode: 'new' as 'new' | 'existing' | 'none',
     guardianId: '', guardianFirstName: '', guardianLastName: '',
     guardianRelationship: 'parent', guardianPhone: '', guardianEmail: '',
-    createGuardianAccount: true,
+    createGuardianAccount: true, guardianUsername: '', guardianPassword: '',
   });
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
 
@@ -38,7 +45,15 @@ export default function EnrollmentModal({
       .then((d) => setLevels(d.levels)).catch(() => undefined);
     api<{ guardians: ParentOpt[] }>('GET', '/parents?limit=500')
       .then((d) => setParents(d.guardians)).catch(() => undefined);
+    api<{ schools: SchoolOpt[] }>('GET', '/auth/schools')
+      .then((d) => setSchools(d.schools)).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!f.classId) { setRooms([]); return; }
+    api<{ rooms: RoomOpt[] }>('GET', `/academics/rooms?classId=${f.classId}`)
+      .then((d) => setRooms(d.rooms)).catch(() => setRooms([]));
+  }, [f.classId]);
 
   // Classes belonging to the chosen category, in curriculum order.
   const levelClasses = useMemo(() => {
@@ -50,18 +65,33 @@ export default function EnrollmentModal({
   }, [levels, f.level, classes]);
 
   const selectedClass = classes.find((c) => c.id === f.classId);
+  const sssStreams = useMemo(() => {
+    if (!selectedClass) return [];
+    const all = selectedClass.streams ?? [];
+    const named = all.filter((s) => ['Science', 'Commerce', 'Art'].includes(s.name));
+    return named.length ? named : all;
+  }, [selectedClass]);
+  const availableRooms = rooms.filter((r) =>
+    f.level === 'sss' ? r.stream_id === (f.streamId || null) : r.stream_id === null,
+  );
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
+      const previousSchool = f.previousSchoolChoice === OTHER_SCHOOL
+        ? f.previousSchoolOther.trim() || undefined
+        : schools.find((s) => s.code === f.previousSchoolChoice)?.name;
+
       const body: any = {
         firstName: f.firstName.trim(), middleName: f.middleName.trim() || undefined,
         lastName: f.lastName.trim(), gender: f.gender, dateOfBirth: f.dateOfBirth || undefined,
-        level: f.level, classId: f.classId, streamId: f.streamId || undefined,
+        level: f.level, classId: f.classId,
+        streamId: f.level === 'sss' ? f.streamId || undefined : undefined,
+        roomId: f.roomId || undefined,
         address: f.address.trim() || undefined, phone: f.phone.trim() || undefined,
-        previousSchool: f.previousSchool.trim() || undefined,
+        previousSchool,
         createStudentAccount: f.createStudentAccount,
         studentUsername: f.createStudentAccount && f.studentUsername.trim() ? f.studentUsername.trim() : undefined,
         studentPassword: f.createStudentAccount && f.studentPassword ? f.studentPassword : undefined,
@@ -78,11 +108,13 @@ export default function EnrollmentModal({
           guardianPhone: f.guardianPhone.trim() || undefined,
           guardianEmail: f.guardianEmail.trim() || undefined,
           createGuardianAccount: f.createGuardianAccount,
+          guardianUsername: f.createGuardianAccount && f.guardianUsername.trim() ? f.guardianUsername.trim() : undefined,
+          guardianPassword: f.createGuardianAccount && f.guardianPassword ? f.guardianPassword : undefined,
         });
       }
 
       const res = await api<any>('POST', '/students/enroll', body);
-      const bits: string[] = [`Admission № ${res.student.admission_no} · ${res.className}`];
+      const bits: string[] = [`Admission № ${res.student.admission_no} · ${res.className}${res.roomName ? ` · ${res.roomName}` : ''}`];
       if (res.credentials?.username) bits.push(`Student: ${res.credentials.username} / ${res.credentials.password}`);
       if (res.guardianCredentials?.username) bits.push(`Parent: ${res.guardianCredentials.username} / ${res.guardianCredentials.password}`);
       if (f.guardianMode === 'existing') bits.push('Linked to the selected parent account');
@@ -118,7 +150,7 @@ export default function EnrollmentModal({
                 <button
                   key={l.value}
                   type="button"
-                  onClick={() => { set('level', l.value); set('classId', ''); set('streamId', ''); }}
+                  onClick={() => { set('level', l.value); set('classId', ''); set('streamId', ''); set('roomId', ''); }}
                   className={`rounded-xl border p-3 text-left transition ${f.level === l.value
                     ? 'border-mint-500 bg-mint-50 ring-2 ring-mint-500/20'
                     : 'border-slate-200 hover:border-mint-300 hover:bg-slate-50'}`}
@@ -128,11 +160,6 @@ export default function EnrollmentModal({
                 </button>
               ))}
             </div>
-            {levelClasses.length === 0 && levels.length > 0 && (
-              <p className="mt-2 text-xs text-amber-700">
-                No {f.level.toUpperCase()} classes exist yet. Add them from the Subjects &amp; Structure page first.
-              </p>
-            )}
           </div>
 
           {/* Student details */}
@@ -144,27 +171,52 @@ export default function EnrollmentModal({
               <Field label="Last name" required><Input value={f.lastName} onChange={(e) => set('lastName', e.target.value)} required /></Field>
               <Field label="Gender">
                 <Select value={f.gender} onChange={(e) => set('gender', e.target.value)}>
-                  <option value="female">Female</option><option value="male">Male</option><option value="other">Other</option>
+                  <option value="female">Female</option><option value="male">Male</option>
                 </Select>
               </Field>
               <Field label="Date of birth"><Input type="date" value={f.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} /></Field>
               <Field label={`Admit to ${f.level.toUpperCase()} class`} required>
-                <Select value={f.classId} onChange={(e) => { set('classId', e.target.value); set('streamId', ''); }} required>
+                <Select value={f.classId} onChange={(e) => { set('classId', e.target.value); set('streamId', ''); set('roomId', ''); }} required>
                   <option value="">— Select class —</option>
                   {levelClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>
               </Field>
-              {selectedClass?.streams?.length ? (
-                <Field label="Stream">
-                  <Select value={f.streamId} onChange={(e) => set('streamId', e.target.value)}>
-                    <option value="">— No stream —</option>
-                    {selectedClass.streams.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              {f.level === 'sss' && selectedClass && sssStreams.length > 0 && (
+                <Field label="Stream" required>
+                  <Select value={f.streamId} onChange={(e) => { set('streamId', e.target.value); set('roomId', ''); }} required>
+                    <option value="">— Select stream —</option>
+                    {sssStreams.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </Select>
                 </Field>
-              ) : null}
+              )}
+              {f.classId && (
+                <Field label="Room" required hint="Every class and stream has at least two rooms">
+                  <Select value={f.roomId} onChange={(e) => set('roomId', e.target.value)} required>
+                    <option value="">— Select room —</option>
+                    {availableRooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </Select>
+                </Field>
+              )}
               <Field label="Home address"><Input value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
               <Field label="Phone"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
-              <Field label="Previous school"><Input value={f.previousSchool} onChange={(e) => set('previousSchool', e.target.value)} /></Field>
+              <Field label="Previous school">
+                <Select
+                  value={f.previousSchoolChoice}
+                  onChange={(e) => set('previousSchoolChoice', e.target.value)}
+                >
+                  <option value="">— No previous school —</option>
+                  <optgroup label="Schools on NextSIS">
+                    {schools.map((s) => <option key={s.code} value={s.code}>{s.name}{s.district ? ` · ${s.district}` : ''}</option>)}
+                  </optgroup>
+                  <option value={OTHER_SCHOOL}>Other School…</option>
+                </Select>
+              </Field>
+              {f.previousSchoolChoice === OTHER_SCHOOL && (
+                <Field label="Name of previous school" required>
+                  <Input value={f.previousSchoolOther} onChange={(e) => set('previousSchoolOther', e.target.value)}
+                    placeholder="Type the school's full name" required />
+                </Field>
+              )}
             </div>
           </div>
 
@@ -212,10 +264,21 @@ export default function EnrollmentModal({
                 </Field>
                 <Field label="Phone"><Input value={f.guardianPhone} onChange={(e) => set('guardianPhone', e.target.value)} /></Field>
                 <Field label="Email"><Input type="email" value={f.guardianEmail} onChange={(e) => set('guardianEmail', e.target.value)} /></Field>
-                <label className="flex items-center gap-2 self-end pb-2 text-xs font-medium text-slate-700">
+              </div>
+            )}
+            {f.guardianMode === 'new' && (
+              <div className="mt-4 rounded-xl border border-plum-100 bg-plum-50/40 p-4">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                   <input type="checkbox" checked={f.createGuardianAccount} onChange={(e) => set('createGuardianAccount', e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
-                  Create parent portal account
+                  Create a parent portal account
+                  <span className="font-normal text-slate-400">(blank fields = auto-generated)</span>
                 </label>
+                {f.createGuardianAccount && (
+                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field label="Parent username" hint="Letters, digits, dot, dash or underscore"><Input value={f.guardianUsername} onChange={(e) => set('guardianUsername', e.target.value)} placeholder="auto-generated" /></Field>
+                    <Field label="Parent password" hint="At least 8 characters"><Input value={f.guardianPassword} onChange={(e) => set('guardianPassword', e.target.value)} placeholder="auto-generated" minLength={8} /></Field>
+                  </div>
+                )}
               </div>
             )}
             {f.guardianMode === 'existing' && (
@@ -239,7 +302,7 @@ export default function EnrollmentModal({
               </div>
             )}
             {f.guardianMode === 'none' && (
-              <p className="text-xs text-slate-500">You can link a parent later from the student profile or the Parents page.</p>
+              <p className="text-xs text-slate-500">You can link a parent later from the Parents page.</p>
             )}
           </div>
 

@@ -439,7 +439,7 @@ test('standard PS/JSS/SSS structure and Sierra Leone subject catalogue seed idem
   assert.ok(ref.subjects.sss.some((s) => s.code === 'WASSCE' || s.code === 'BIO'));
 
   const first = await api('POST', '/academics/classes/seed', { token: adminToken, body: {}, expect: 200 });
-  assert.ok(first.data.created >= 10, 'creates the missing standard classes');
+  assert.equal(first.data.created, 0, 'standard classes already provisioned by migration');
   const again = await api('POST', '/academics/classes/seed', { token: adminToken, body: {}, expect: 200 });
   assert.equal(again.data.created, 0, 'seeding twice creates nothing');
 
@@ -454,6 +454,33 @@ test('standard PS/JSS/SSS structure and Sierra Leone subject catalogue seed idem
   assert.ok(sub.data.linked > 0, 'catalogue subjects linked to classes');
   const subAgain = await api('POST', '/academics/subjects/seed', { token: adminToken, body: {}, expect: 200 });
   assert.equal(subAgain.data.added, 0, 'subject seeding is idempotent');
+
+  // Every standard class is present, including PS Class 1–3.
+  const full = await api('GET', '/academics/classes', { token: adminToken, expect: 200 });
+  for (const name of ['Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6']) {
+    assert.ok(full.data.classes.find((c) => c.name === name), `${name} is available for enrollment`);
+  }
+  assert.equal(full.data.classes.filter((c) => c.level === 'primary').length, 6);
+
+  // PS/JSS have class rooms; SSS streams each have their own two rooms.
+  const { data: roomsData } = await api('GET', '/academics/rooms', { token: adminToken, expect: 200 });
+  const rooms = roomsData.rooms;
+  for (const name of ['Class 1', 'JSS 1', 'JSS 3']) {
+    const cls = full.data.classes.find((c) => c.name === name);
+    const own = rooms.filter((r) => r.class_id === cls.id && !r.stream_id);
+    assert.deepEqual(own.map((r) => r.name).sort(), ['Room A', 'Room B'], `${name} has two rooms`);
+  }
+  const sss1 = full.data.classes.find((c) => c.name === 'SSS 1');
+  for (const stream of ['Science', 'Commerce', 'Art']) {
+    const st = sss1.streams.find((s) => s.name === stream);
+    assert.ok(st, `SSS 1 has a ${stream} stream`);
+    const own = rooms.filter((r) => r.stream_id === st.id);
+    assert.deepEqual(own.map((r) => r.name).sort(), ['Room A', 'Room B'], `${stream} has two rooms`);
+  }
+  const reseed = await api('POST', '/academics/rooms/seed', { token: adminToken, body: {}, expect: 200 });
+  assert.equal(reseed.data.created, 0, 'room seeding is idempotent');
+  const ps1Room = rooms.find((r) => r.class_id === full.data.classes.find((c) => c.name === 'Class 1').id && !r.stream_id);
+  await api('DELETE', `/academics/rooms/${ps1Room.id}`, { token: adminToken, expect: 400 });
 });
 
 test('enrollment creates student + parent accounts, and one parent can switch between children', async () => {
@@ -467,17 +494,24 @@ test('enrollment creates student + parent accounts, and one parent can switch be
     body: { firstName: 'Wrong', lastName: 'Level', level: 'sss', classId: ps1.id, guardianMode: 'none' },
   });
 
+  const { data: roomData } = await api('GET', `/academics/rooms?classId=${ps1.id}`, { token: adminToken, expect: 200 });
+  const psRoom = roomData.rooms.find((r) => !r.stream_id);
+  assert.ok(psRoom, 'PS class has a room');
+
   const enrolledA = await api('POST', '/students/enroll', {
     token: adminToken, expect: 201,
     body: {
       firstName: 'Aminata', lastName: 'Sesay', gender: 'female', level: 'primary', classId: ps1.id,
+      roomId: psRoom.id, previousSchool: 'Freetown Model Academy',
       createStudentAccount: true, guardianMode: 'new', createGuardianAccount: true,
       guardianFirstName: 'Zainab', guardianLastName: 'Sesay', guardianRelationship: 'mother',
+      guardianUsername: `zainab_${unique()}`, guardianPassword: 'Parent@2026!',
     },
   });
   assert.ok(enrolledA.data.student.admission_no);
   assert.ok(enrolledA.data.credentials.username && enrolledA.data.credentials.password);
-  assert.ok(enrolledA.data.guardianCredentials.username);
+  assert.equal(enrolledA.data.roomName, 'Room A');
+  assert.equal(enrolledA.data.guardianCredentials.username.startsWith('zainab_'), true, 'custom parent username used');
 
   // Second child enrolled with the SAME parent — multi-child family.
   const enrolledB = await api('POST', '/students/enroll', {
@@ -550,4 +584,38 @@ test('teacher accounts carry qualifications and certificate uploads', async () =
   await api('DELETE', `/users/${uid}/certificates/${cert.certificate.id}`, { token: adminToken, expect: 200 });
   const empty = await api('GET', `/users/${uid}/profile`, { token: adminToken, expect: 200 });
   assert.equal(empty.data.certificates.length, 0);
+});
+
+test('an existing student can be linked to an existing parent', async () => {
+  const suffix = unique();
+  const created = await api('POST', '/parents', {
+    token: adminToken, expect: 201,
+    body: { firstName: 'Linked', lastName: `Parent${suffix}`, createAccount: true },
+  });
+  const guardianId = created.data.guardian.id;
+
+  const { data: roster } = await api('GET', '/students?limit=500', { token: adminToken, expect: 200 });
+  const student = roster.students[0];
+  assert.ok(student);
+
+  await api('POST', `/students/${student.id}/guardians`, {
+    token: adminToken, expect: 200,
+    body: { guardianId, relationship: 'guardian' },
+  });
+
+  const { data: parents } = await api('GET', '/parents?limit=500', { token: adminToken, expect: 200 });
+  const found = parents.guardians.find((g) => g.id === guardianId);
+  assert.ok(found.children.some((c) => c.id === student.id), 'parent now lists the linked student');
+
+  const login = await api('POST', '/auth/login', {
+    expect: 200,
+    body: {
+      school: process.env.TEST_SCHOOL_CODE,
+      identifier: created.data.credentials.username,
+      password: created.data.credentials.password,
+    },
+  });
+  const dash = await api('GET', '/school/dashboard', { token: login.data.accessToken, expect: 200 });
+  assert.ok(dash.data.children.some((c) => c.id === student.id), 'parent portal shows the linked child');
+  assert.equal(dash.data.allChildren.length, 1);
 });

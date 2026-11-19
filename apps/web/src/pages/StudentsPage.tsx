@@ -67,7 +67,7 @@ export default function StudentsPage() {
           </Select>
         </div>
         {loading ? <Loading /> : (
-          <Table head={['Admission №', 'Name', 'Gender', 'Class', 'Stream', 'Status', '']} empty={students.length === 0}>
+          <Table head={['Admission №', 'Name', 'Gender', 'Class', 'Stream', 'Room', 'Status', '']} empty={students.length === 0}>
             {students.map((s) => (
               <tr key={s.id} className="hover:bg-slate-50/60">
                 <td className="px-5 py-3 font-mono text-xs text-slate-500">{s.admission_no}</td>
@@ -77,6 +77,7 @@ export default function StudentsPage() {
                 <td className="px-5 py-3 text-xs capitalize text-slate-600">{s.gender ?? '—'}</td>
                 <td className="px-5 py-3 text-xs text-slate-600">{s.class_name ?? '—'}</td>
                 <td className="px-5 py-3 text-xs text-slate-600">{s.stream_name ?? '—'}</td>
+                <td className="px-5 py-3 text-xs text-slate-600">{s.room_name ?? '—'}</td>
                 <td className="px-5 py-3"><Badge tone={s.status === 'active' ? 'green' : 'slate'}>{s.status}</Badge></td>
                 <td className="px-5 py-3 text-right">
                   {s.class_name && <button className="text-xs font-semibold text-slate-500 hover:text-blue-700" onClick={() => promote(s.id)}>Promote →</button>}
@@ -156,6 +157,7 @@ function StudentDetailModal({ student, classes, onClose, onMoved }: { student: a
             <Row k="Nationality" v={detail.student.nationality} />
             <Row k="Address" v={detail.student.address ?? '—'} />
             <Row k="Previous school" v={detail.student.previous_school ?? '—'} />
+            <Row k="Class / Stream / Room" v={[detail.student.class_name, detail.student.stream_name, detail.student.room_name].filter(Boolean).join(' · ') || '—'} />
           </div>
           <div className="space-y-4">
             <div>

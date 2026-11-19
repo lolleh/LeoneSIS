@@ -37,10 +37,12 @@ router.get('/', ah(async (req, res) => {
   }
   const { rows } = await auth.q(
     `SELECT s.id, s.admission_no, s.first_name, s.middle_name, s.last_name, s.gender, s.date_of_birth,
-            s.photo_path, s.status, s.class_id, s.stream_id, c.name AS class_name, st.name AS stream_name
+            s.photo_path, s.status, s.class_id, s.stream_id, s.room_id,
+            c.name AS class_name, st.name AS stream_name, rm.name AS room_name
      FROM students s
      LEFT JOIN classes c ON c.id = s.class_id
      LEFT JOIN streams st ON st.id = s.stream_id
+     LEFT JOIN rooms rm ON rm.id = s.room_id
      WHERE ($1 = '' OR s.first_name ILIKE '%' || $1 || '%' OR s.last_name ILIKE '%' || $1 || '%'
             OR s.admission_no ILIKE '%' || $1 || '%' OR (s.first_name || ' ' || s.last_name) ILIKE '%' || $1 || '%')
        AND ($2::uuid IS NULL OR s.class_id = $2)
@@ -164,7 +166,7 @@ const enrollSchema = z.object({
   firstName: z.string().min(1).max(60),
   middleName: z.string().max(60).optional(),
   lastName: z.string().min(1).max(60),
-  gender: z.enum(['male', 'female', 'other']).optional(),
+  gender: z.enum(['male', 'female']).optional(),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   nationality: z.string().max(60).optional(),
   address: z.string().max(240).optional(),
@@ -173,6 +175,7 @@ const enrollSchema = z.object({
   level: z.enum(['primary', 'jss', 'sss']),
   classId: z.string().uuid(),
   streamId: z.string().uuid().optional(),
+  roomId: z.string().uuid().optional(),
   admissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   previousSchool: z.string().max(120).optional(),
   createStudentAccount: z.boolean().default(true),
@@ -187,6 +190,8 @@ const enrollSchema = z.object({
   guardianEmail: z.string().email().optional(),
   guardianAddress: z.string().max(240).optional(),
   createGuardianAccount: z.boolean().default(false),
+  guardianUsername: z.string().min(4).max(40).regex(/^[a-zA-Z0-9._-]+$/, 'letters, digits, dot, dash, underscore only').optional(),
+  guardianPassword: z.string().min(8).max(72).optional(),
 });
 
 router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
@@ -198,6 +203,9 @@ router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
   }
   if (body.createStudentAccount && body.studentUsername && !body.studentPassword) {
     throw bad('Enter a password for the student account (or leave both blank to auto-generate)');
+  }
+  if (body.createGuardianAccount && body.guardianUsername && !body.guardianPassword) {
+    throw bad('Enter a password for the parent account (or leave both blank to auto-generate)');
   }
 
   const result = await (await import('../db/tenant.js')).withTenantTx(auth.dbName, async (client) => {
@@ -212,6 +220,14 @@ router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
     if (body.streamId) {
       const stream = (await client.query(`SELECT id FROM streams WHERE id = $1 AND class_id = $2`, [body.streamId, body.classId])).rows[0];
       if (!stream) throw bad('Stream does not belong to the selected class');
+    }
+    if (body.roomId) {
+      const room = (await client.query(
+        `SELECT id, stream_id FROM rooms WHERE id = $1 AND class_id = $2`, [body.roomId, body.classId],
+      )).rows[0];
+      if (!room) throw bad('Room does not belong to the selected class');
+      if (body.streamId && room.stream_id !== body.streamId) throw bad('Room does not belong to the selected stream');
+      if (!body.streamId && room.stream_id) throw bad('This room belongs to a stream — select the stream first');
     }
     if (body.guardianMode === 'existing') {
       const g = (await client.query(`SELECT id FROM guardians WHERE id = $1`, [body.guardianId])).rows[0];
@@ -243,12 +259,12 @@ router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
 
     const s = await client.query(
       `INSERT INTO students (user_id, admission_no, first_name, middle_name, last_name, gender, date_of_birth,
-         nationality, address, phone, email, class_id, stream_id, admission_date, previous_school)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14, CURRENT_DATE),$15)
+         nationality, address, phone, email, class_id, stream_id, room_id, admission_date, previous_school)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,COALESCE($15, CURRENT_DATE),$16)
        RETURNING *`,
       [studentUserId, admissionNo, body.firstName, body.middleName ?? null, body.lastName, body.gender ?? null,
        body.dateOfBirth ?? null, body.nationality ?? 'Sierra Leonean', body.address ?? null,
-       body.phone ?? null, body.email ?? null, body.classId, body.streamId ?? null,
+       body.phone ?? null, body.email ?? null, body.classId, body.streamId ?? null, body.roomId ?? null,
        body.admissionDate ?? null, body.previousSchool ?? null],
     );
     const student = s.rows[0];
@@ -267,8 +283,13 @@ router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
       let username: string | null = null;
       let password: string | null = null;
       if (body.createGuardianAccount) {
-        username = `${(body.guardianFirstName ?? '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12)}.${admissionNo.replace('/', '')}`.slice(0, 40);
-        password = `Par@${crypto.randomBytes(3).toString('hex')}`;
+        if (body.guardianUsername) {
+          const taken = (await client.query(`SELECT 1 FROM users WHERE username = $1`, [body.guardianUsername])).rows[0];
+          if (taken) throw bad('That parent username is already taken in this school');
+        }
+        username = body.guardianUsername ??
+          `${(body.guardianFirstName ?? '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12)}.${admissionNo.replace('/', '')}`.slice(0, 40);
+        password = body.guardianPassword ?? `Par@${crypto.randomBytes(3).toString('hex')}`;
         const hash = await bcrypt.hash(password, config.auth.bcryptRounds);
         const gu = await client.query(
           `INSERT INTO users (username, email, phone, password_hash, role, full_name)
@@ -292,10 +313,15 @@ router.post('/enroll', requireRole('admin'), ah(async (req, res) => {
       );
     }
 
+    const roomName = body.roomId
+      ? (await client.query(`SELECT name FROM rooms WHERE id = $1`, [body.roomId])).rows[0]?.name ?? null
+      : null;
+
     return {
       student,
       className: cls.name,
       level: body.level,
+      roomName,
       credentials: { username: studentUsername, password: studentPassword },
       guardian,
       guardianCredentials,
@@ -381,8 +407,9 @@ router.get('/:id', ah(async (req, res) => {
   }
 
   const { rows } = await auth.q(
-    `SELECT s.*, c.name AS class_name, st.name AS stream_name
-     FROM students s LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN streams st ON st.id = s.stream_id
+    `SELECT s.*, c.name AS class_name, st.name AS stream_name, rm.name AS room_name
+     FROM students s LEFT JOIN classes c ON c.id = s.class_id
+     LEFT JOIN streams st ON st.id = s.stream_id LEFT JOIN rooms rm ON rm.id = s.room_id
      WHERE s.id = $1`, [req.params.id],
   );
   const student = rows[0];

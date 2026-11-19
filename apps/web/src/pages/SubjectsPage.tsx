@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, Button, Card, CardHeader, Loading, Toast } from '../components/ui';
-import { BookOpen, CheckCircle2, Layers, Plus } from 'lucide-react';
+import { BookOpen, CheckCircle2, DoorOpen, Layers, Plus } from 'lucide-react';
 
 interface LevelDef { value: string; short: string; label: string; description: string; classes: string[]; classCount: number; subjectCount: number }
 interface SubjectRef { code: string; name: string; core?: boolean }
@@ -16,20 +16,23 @@ export default function SubjectsPage() {
   const [catalogue, setCatalogue] = useState<Record<string, SubjectRef[]>>({});
   const [schoolSubjects, setSchoolSubjects] = useState<any[]>([]);
   const [classCounts, setClassCounts] = useState<Record<string, number>>({});
+  const [rooms, setRooms] = useState<any[]>([]);
   const [active, setActive] = useState('primary');
   const [busy, setBusy] = useState('');
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
 
   const load = async () => {
     try {
-      const [ref, subs, cls] = await Promise.all([
+      const [ref, subs, cls, rm] = await Promise.all([
         api<{ levels: LevelDef[]; subjects: Record<string, SubjectRef[]> }>('GET', '/academics/reference'),
         api<{ subjects: any[] }>('GET', '/academics/subjects'),
         api<{ classes: any[] }>('GET', '/academics/classes'),
+        api<{ rooms: any[] }>('GET', '/academics/rooms'),
       ]);
       setLevels(ref.levels);
       setCatalogue(ref.subjects);
       setSchoolSubjects(subs.subjects);
+      setRooms(rm.rooms);
       const counts: Record<string, number> = {};
       for (const c of cls.classes) counts[c.level] = (counts[c.level] ?? 0) + 1;
       setClassCounts(counts);
@@ -42,6 +45,16 @@ export default function SubjectsPage() {
     try {
       const r = await api<{ created: number }>('POST', '/academics/classes/seed', {});
       setToast({ msg: r.created ? `Created ${r.created} standard class${r.created > 1 ? 'es' : ''}` : 'Class structure already complete', tone: 'green' });
+      await load();
+    } catch (e: any) { setToast({ msg: e.message, tone: 'red' }); }
+    finally { setBusy(''); }
+  };
+
+  const seedRooms = async () => {
+    setBusy('rooms');
+    try {
+      const r = await api<{ created: number }>('POST', '/academics/rooms/seed', {});
+      setToast({ msg: r.created ? `Added ${r.created} room${r.created > 1 ? 's' : ''}` : 'Every class and stream already has two rooms', tone: 'green' });
       await load();
     } catch (e: any) { setToast({ msg: e.message, tone: 'red' }); }
     finally { setBusy(''); }
@@ -94,6 +107,46 @@ export default function SubjectsPage() {
                   {n >= l.classCount ? <CheckCircle2 size={16} className="text-mint-600" /> : <Badge tone="amber">{n}/{l.classCount}</Badge>}
                 </div>
                 <div className="mt-1 text-xs text-slate-500">{l.classes.join(' · ')}</div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-plum-50 text-plum-600"><DoorOpen size={20} /></span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Rooms</h2>
+              <p className="text-xs text-slate-500">PS &amp; JSS classes: Room A / Room B · SSS streams: Science, Commerce &amp; Art, each with two rooms</p>
+            </div>
+          </div>
+          <Button variant="secondary" onClick={seedRooms} loading={busy === 'rooms'}>
+            <Plus size={15} /> Ensure minimum rooms
+          </Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {levels.map((l) => {
+            const levelRooms = rooms.filter((r) => r.level === l.value);
+            const streamed = l.value === 'sss';
+            return (
+              <div key={l.value} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="mb-1 text-sm font-bold text-slate-800">{l.short} · {levelRooms.length} rooms</div>
+                {streamed ? (
+                  <div className="space-y-1">
+                    {['Science', 'Commerce', 'Art'].map((sn) => (
+                      <div key={sn} className="flex justify-between text-[11px] text-slate-600">
+                        <span>{sn}</span>
+                        <span className="font-medium">{levelRooms.filter((r) => r.stream_name === sn).length} rooms</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-slate-600">
+                    {levelRooms.length >= l.classCount * 2 ? 'Two rooms in every class ✓' : `${levelRooms.length} rooms for ${l.classCount} classes`}
+                  </div>
+                )}
               </div>
             );
           })}

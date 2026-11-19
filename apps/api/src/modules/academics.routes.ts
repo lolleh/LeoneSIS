@@ -104,6 +104,9 @@ router.get('/classes', ah(async (req, res) => {
 router.post('/classes', requireRole('admin'), ah(async (req, res) => {
   const auth = (req as AuthedRequest).auth;
   const body = parseBody(classSchema, req.body);
+  // Idempotent: the standard structure may already contain this class name.
+  const existing = (await auth.q(`SELECT * FROM classes WHERE name = $1`, [body.name])).rows[0];
+  if (existing) { res.json({ class: existing }); return; }
   const { rows } = await auth.q(
     `INSERT INTO classes (name, level, seq) VALUES ($1,$2,$3) RETURNING *`,
     [body.name, body.level, body.seq ?? 0],
@@ -140,6 +143,86 @@ router.post('/classes/:id/streams', requireRole('admin'), ah(async (req, res) =>
   res.status(201).json({ stream: rows[0] });
 }));
 
+// ── Rooms ──────────────────────────────────────────────────────────────────
+// PS/JSS rooms belong to a class (Room A, Room B). SSS rooms belong to a
+// stream (Science/Commerce/Art), each stream with its own Room A and Room B.
+
+const roomSelect = `
+  SELECT r.id, r.class_id, r.stream_id, r.name, r.created_at,
+         c.name AS class_name, c.level, st.name AS stream_name
+  FROM rooms r JOIN classes c ON c.id = r.class_id
+  LEFT JOIN streams st ON st.id = r.stream_id`;
+
+router.get('/rooms', ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const classId = req.query.classId ? String(req.query.classId) : null;
+  const { rows } = await auth.q(
+    `${roomSelect} WHERE ($1::uuid IS NULL OR r.class_id = $1)
+     ORDER BY c.seq, st.name NULLS FIRST, r.name`, [classId],
+  );
+  res.json({ rooms: rows });
+}));
+
+router.post('/rooms', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const body = parseBody(z.object({
+    classId: z.string().uuid(),
+    streamId: z.string().uuid().nullable().optional(),
+    name: z.string().min(1).max(40),
+  }), req.body);
+  const cls = (await auth.q(`SELECT id FROM classes WHERE id = $1`, [body.classId])).rows[0];
+  if (!cls) throw notFound('Class not found');
+  if (body.streamId) {
+    const st = (await auth.q(`SELECT id FROM streams WHERE id = $1 AND class_id = $2`, [body.streamId, body.classId])).rows[0];
+    if (!st) throw bad('Stream does not belong to this class');
+  }
+  try {
+    const { rows } = await auth.q(
+      `INSERT INTO rooms (class_id, stream_id, name) VALUES ($1,$2,$3) RETURNING *`,
+      [body.classId, body.streamId ?? null, body.name],
+    );
+    res.status(201).json({ room: rows[0] });
+  } catch (e: any) {
+    if (e.code === '23505') throw bad('A room with that name already exists here');
+    throw e;
+  }
+}));
+
+router.delete('/rooms/:id', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const room = (await auth.q(`SELECT class_id, stream_id FROM rooms WHERE id = $1`, [req.params.id])).rows[0];
+  if (!room) throw notFound('Room not found');
+  const scope = room.stream_id
+    ? await auth.q(`SELECT COUNT(*)::int AS n FROM rooms WHERE stream_id = $1`, [room.stream_id])
+    : await auth.q(`SELECT COUNT(*)::int AS n FROM rooms WHERE class_id = $1 AND stream_id IS NULL`, [room.class_id]);
+  if (scope.rows[0].n <= 2) throw bad('Every class and stream must keep at least two rooms');
+  await auth.q(`DELETE FROM rooms WHERE id = $1`, [req.params.id]);
+  res.json({ ok: true });
+}));
+
+/** Ensure every PS/JSS class and every SSS stream has at least Room A and Room B. */
+router.post('/rooms/seed', requireRole('admin'), ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  await auth.q(`
+    INSERT INTO streams (class_id, name)
+    SELECT c.id, s.name FROM classes c
+    CROSS JOIN (VALUES ('Science'), ('Commerce'), ('Art')) AS s(name)
+    WHERE c.level = 'sss' ON CONFLICT (class_id, name) DO NOTHING`);
+  const a = await auth.q(`
+    INSERT INTO rooms (class_id, name)
+    SELECT c.id, r.name FROM classes c CROSS JOIN (VALUES ('Room A'), ('Room B')) AS r(name)
+    WHERE c.level IN ('primary','jss') ON CONFLICT DO NOTHING`);
+  const b = await auth.q(`
+    INSERT INTO rooms (class_id, stream_id, name)
+    SELECT st.class_id, st.id, r.name FROM streams st
+    JOIN classes c ON c.id = st.class_id AND c.level = 'sss'
+    CROSS JOIN (VALUES ('Room A'), ('Room B')) AS r(name)
+    WHERE st.name IN ('Science','Commerce','Art') ON CONFLICT DO NOTHING`);
+  const created = (a.rowCount ?? 0) + (b.rowCount ?? 0);
+  await audit(auth.q, auth.userId, 'rooms_seeded', 'room', null, { created }, req.ip);
+  res.json({ created });
+}));
+
 // ── Subjects ───────────────────────────────────────────────────────────────
 router.get('/subjects', ah(async (req, res) => {
   const auth = (req as AuthedRequest).auth;
@@ -169,6 +252,8 @@ router.get('/reference', ah(async (_req, res) => {
       subjectCount: SUBJECT_CATALOGUE[l.value].length,
     })),
     subjects: SUBJECT_CATALOGUE,
+    defaultRooms: ['Room A', 'Room B'],
+    streamsByLevel: { primary: [], jss: [], sss: ['Science', 'Commerce', 'Art'] },
   });
 }));
 

@@ -50,7 +50,11 @@ NPSE/BECE/WASSCE exam types, national districts/regions, and WAEC-style grading.
 - **School structure** — canonical Sierra Leone 6+3+3 classes (PS Class 1–6, JSS 1–3,
   SSS 1–3) and a starter PS/JSS/SSS subject catalogue; both seed idempotently from
   the "Subjects & Structure" page
-- **Parent portal** — switch between linked children to view one child's data at a time
+- **Rooms** — every PS/JSS class has Room A & Room B; SSS streams (Science, Commerce,
+  Art) each have two rooms; the enrollment form assigns a class, stream and room
+- **Parent portal** — switch between linked children to view one child's data at a time;
+  parents can be linked to existing students from the Parents page, and new parent
+  accounts can be given custom credentials during enrollment
 - **Attendance** — per-session roster marking, duplicate-safe upserts, automatic absence notifications to parents, per-class reports
 - **Examinations** — weighted assessment definitions, draft → submit → approve → publish workflow, report cards with class ranking, editable WAEC-style grade boundaries
 - **Library** — PDF upload (max 30 MB), in-browser PDF.js reader, download permissions, tenant-scoped file storage

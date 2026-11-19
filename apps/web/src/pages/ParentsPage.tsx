@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Badge, Button, Card, Field, Input, Loading, Modal, Table, Toast } from '../components/ui';
+import { Badge, Button, Card, Field, Input, Loading, Modal, Select, Table, Toast } from '../components/ui';
 import { Plus, Search } from 'lucide-react';
 
 export default function ParentsPage() {
@@ -8,6 +8,7 @@ export default function ParentsPage() {
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
+  const [linkGuardian, setLinkGuardian] = useState<any | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
 
   const load = async () => {
@@ -51,6 +52,10 @@ export default function ParentsPage() {
                   {g.username ? <Badge tone="green">{g.username}</Badge> : <Badge>None</Badge>}
                 </td>
                 <td className="px-5 py-3 text-right">
+                  <button
+                    className="mr-3 text-xs font-semibold text-plum-600 hover:underline"
+                    onClick={() => setLinkGuardian(g)}
+                  >Link student</button>
                   {!g.user_id && (
                     <button
                       className="text-xs font-semibold text-blue-700 hover:underline"
@@ -71,6 +76,13 @@ export default function ParentsPage() {
       </Card>
 
       {showCreate && <CreateGuardianModal onClose={() => setShowCreate(false)} onDone={(msg) => { setShowCreate(false); setToast({ msg, tone: 'green' }); load(); }} />}
+      {linkGuardian && (
+        <LinkStudentModal
+          guardian={linkGuardian}
+          onClose={() => setLinkGuardian(null)}
+          onDone={(msg) => { setLinkGuardian(null); setToast({ msg, tone: 'green' }); load(); }}
+        />
+      )}
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   );
@@ -147,6 +159,84 @@ function CreateGuardianModal({ onClose, onDone }: { onClose: () => void; onDone:
           </div>
         </form>
       )}
+    </Modal>
+  );
+}
+
+/** Link existing students to an existing parent (a parent may have many children). */
+function LinkStudentModal({
+  guardian, onClose, onDone,
+}: { guardian: any; onClose: () => void; onDone: (msg: string) => void }) {
+  const [students, setStudents] = useState<any[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [relationship, setRelationship] = useState('parent');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api<{ students: any[] }>('GET', '/students?limit=500')
+      .then((d) => setStudents(d.students)).catch((e: any) => setError(e.message));
+  }, []);
+
+  const linkedIds = new Set((guardian.children ?? []).map((c: any) => c.id));
+  const available = students.filter((s) => !linkedIds.has(s.id));
+
+  const toggle = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setSelected(next);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected.size) { setError('Select at least one student'); return; }
+    setBusy(true); setError('');
+    try {
+      for (const id of selected) {
+        await api('POST', `/students/${id}/guardians`, { guardianId: guardian.id, relationship });
+      }
+      onDone(`Linked ${selected.size} student${selected.size > 1 ? 's' : ''} to ${guardian.first_name} ${guardian.last_name}.`);
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title="Link students to parent" onClose={onClose} wide>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="rounded-xl bg-plum-50 px-4 py-3 text-sm text-plum-800">
+          Linking children to <strong>{guardian.first_name} {guardian.last_name}</strong>
+          {guardian.username ? ` (${guardian.username})` : ''}.
+        </div>
+        <Field label="Relationship">
+          <Select value={relationship} onChange={(e) => setRelationship(e.target.value)}>
+            <option value="parent">Parent</option><option value="mother">Mother</option><option value="father">Father</option>
+            <option value="guardian">Guardian</option><option value="stepmother">Stepmother</option><option value="stepfather">Stepfather</option>
+          </Select>
+        </Field>
+        <div>
+          <div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Select students</div>
+          <div className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+            {available.length === 0 && <div className="px-2 py-6 text-center text-xs text-slate-400">No unlinked students found</div>}
+            {available.map((s) => (
+              <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-slate-50">
+                <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggle(s.id)} className="h-3.5 w-3.5 rounded border-slate-300" />
+                <span className="font-medium text-slate-700">{s.first_name} {s.last_name}</span>
+                <span className="font-mono text-[10px] text-slate-400">{s.admission_no}</span>
+                <span className="ml-auto text-slate-400">{s.class_name ?? ''}{s.room_name ? ` · ${s.room_name}` : ''}</span>
+              </label>
+            ))}
+          </div>
+          {linkedIds.size > 0 && (
+            <p className="mt-2 text-[11px] text-slate-400">
+              Already linked: {(guardian.children ?? []).map((c: any) => c.name).join(', ')}
+            </p>
+          )}
+        </div>
+        {error && <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={busy}>Link {selected.size || ''} student{selected.size === 1 ? '' : 's'}</Button>
+        </div>
+      </form>
     </Modal>
   );
 }

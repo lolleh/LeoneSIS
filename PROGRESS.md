@@ -116,6 +116,26 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   `updated_at` column)
 - ✅ E2E suite expanded from 20 → 23 tests (all passing)
 
+## Phase 8 — Enrollment refinements, rooms & parent linking (implemented & E2E-tested)
+- ✅ Migration 004 provisions all 12 standard classes automatically at school
+  creation and for existing schools on restart — PS dropdown now always lists
+  Class 1–6 (the previous demo school only had Class 4–6)
+- ✅ `POST /academics/classes` is idempotent (re-using a standard class name no
+  longer errors); the "Create missing classes" button remains for recovery
+- ✅ Rooms model: PS/JSS classes have Room A and Room B; SSS streams
+  Science / Commerce / Art each have Room A and Room B. Existing streams (A/B)
+  are preserved. Minimum two rooms enforced on deletion; `POST /rooms/seed`
+  and a Rooms summary on the Subjects & Structure page
+- ✅ Enrollment form: gender limited to Female/Male; "Previous school" is a dropdown
+  of schools with a NextSIS account plus "Other School…", which reveals a free-text
+  field only when selected; class, SSS stream and room selectors; room recorded on
+  the student and shown in the list/profile
+- ✅ New parent accounts can be given a custom username and password in the
+  enrollment form (blank = auto-generated)
+- ✅ Parents page: "Link student" action attaches existing students to an existing
+  parent (relationship selectable; already-linked children excluded)
+- ✅ E2E suite expanded from 23 → 24 tests (all passing)
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication
