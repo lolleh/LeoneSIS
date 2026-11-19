@@ -125,12 +125,12 @@ The same credentials work in every school — select the school first on the log
 | Role    | Username                    | Password      |
 | ------- | --------------------------- | ------------- |
 | Admin   | `admin`                     | `Admin@2026!` |
-| Admin (all schools) | `vllleh`        | `password`    |
+| Admin (all schools) | `vlolleh`       | `password`    |
 | Teacher | `teacher1` / `teacher2`     | `Teach@2026!` |
 | Student | `student1` … `student6`     | `Stud@2026!`  |
 | Parent  | `parent1` / `parent2`       | `Parent@2026!`|
 
-`vllleh` is Vamba Lolleh's shared school-admin account. Because each school has its own
+`vlolleh` is Vamba Lolleh's shared school-admin account. Because each school has its own
 database, the seed script creates/verifies it in **every** school database, so the same
 username and password works whichever school you select on the login page.
 

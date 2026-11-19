@@ -152,9 +152,10 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
 - ✅ Dev database reset to exactly the nine sample schools; verified all nine appear
   in the login dropdown (raised its 8-item cap to 50), and verified logins, class
   levels, parent→child links and teacher qualifications on two representative schools
-- ✅ Shared cross-school admin account for **Vamba Lolleh** (`vllleh` / `password`,
+- ✅ Shared cross-school admin account for **Vamba Lolleh** (`vlolleh` / `password`,
   role `admin`) is created/verified in every school database on every seed run,
-  including after `--reset`; verified login to all nine schools (9/9)
+  including after `--reset`; the earlier typo account (`vllleh`) is removed.
+  Verified login to all nine schools (9/9) and rejection of the old username
 - ✅ README sample-school list and shared demo credentials updated
 
 ## Remaining / Known limitations (honest)

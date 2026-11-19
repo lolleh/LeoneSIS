@@ -28,7 +28,8 @@ import { SUBJECT_CATALOGUE } from '../apps/api/src/data/sierraLeone.js';
 
 const ADMIN_PASSWORD = 'Admin@2026!';
 // Shared school-admin account that works in every school database.
-const CROSS_SCHOOL_ADMIN = { username: 'vllleh', password: 'password', fullName: 'Vamba Lolleh' };
+const CROSS_SCHOOL_ADMIN = { username: 'vlolleh', password: 'password', fullName: 'Vamba Lolleh' };
+const DEPRECATED_ADMIN_USERNAME = 'vllleh'; // earlier typo — removed on each seed run
 const TEACHER_PASSWORD = 'Teach@2026!';
 const PARENT_PASSWORD = 'Parent@2026!';
 const STUDENT_PASSWORD = 'Stud@2026!';
@@ -348,8 +349,11 @@ async function ensureCrossSchoolAdmin() {
   const hash = await bcrypt.hash(CROSS_SCHOOL_ADMIN.password, config.auth.bcryptRounds);
   let created = 0;
   let updated = 0;
+  let removedOld = 0;
   for (const school of rows) {
     const { query: q } = await tenantPool(school.db_name);
+    const old = await q(`DELETE FROM users WHERE username = $1`, [DEPRECATED_ADMIN_USERNAME]);
+    removedOld += old.rowCount ?? 0;
     const existing = (await q(`SELECT id FROM users WHERE username = $1`, [CROSS_SCHOOL_ADMIN.username])).rows[0];
     if (existing) {
       await q(
@@ -366,7 +370,7 @@ async function ensureCrossSchoolAdmin() {
       created += 1;
     }
   }
-  console.log(`\nCross-school admin "${CROSS_SCHOOL_ADMIN.username}": created in ${created}, verified in ${updated} school(s).`);
+  console.log(`\nCross-school admin "${CROSS_SCHOOL_ADMIN.username}": created in ${created}, verified in ${updated} school(s)${removedOld ? `, removed ${removedOld} old typo account(s)` : ''}.`);
 }
 
 async function main() {
