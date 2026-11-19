@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { Button, Card, Field, Input } from '../components/ui';
-import { ChevronDown, Eye, EyeOff, GraduationCap, Search, ShieldCheck, BookOpen, Users, Globe, Loader2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, BookOpen, Users, Globe, Loader2 } from 'lucide-react';
 
 interface SchoolOption { code: string; name: string; logo_path: string | null; primary_color: string; education_level: string; district: string }
 
@@ -67,9 +67,7 @@ export default function LoginPage() {
         <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
         <div className="pointer-events-none absolute bottom-10 right-0 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="relative flex items-center gap-3 text-white">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 shadow-lg">
-            <GraduationCap size={24} />
-          </div>
+          <img src="/nextsis-icon.png" alt="NextSIS" className="h-12 w-12 rounded-2xl shadow-lg ring-1 ring-white/15" />
           <div>
             <div className="text-lg font-bold">NextSIS</div>
             <div className="text-xs text-blue-200">Student Information System · Sierra Leone</div>
@@ -110,7 +108,7 @@ export default function LoginPage() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg lg:mx-0" style={{ backgroundColor: accent }}>
               {selected?.logo_path
                 ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full rounded-2xl bg-white object-contain p-1" />
-                : <GraduationCap size={28} />}
+                : <img src="/nextsis-icon.png" alt="NextSIS" className="h-full w-full rounded-2xl object-cover" />}
             </div>
             <h2 className="text-2xl font-bold text-slate-900">Sign in</h2>
             <p className="mt-1 text-sm text-slate-500">
