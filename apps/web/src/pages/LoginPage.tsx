@@ -71,7 +71,7 @@ export default function LoginPage() {
             <GraduationCap size={24} />
           </div>
           <div>
-            <div className="text-lg font-bold">SL School Link</div>
+            <div className="text-lg font-bold">NextSIS</div>
             <div className="text-xs text-blue-200">Student Information System · Sierra Leone</div>
           </div>
         </div>

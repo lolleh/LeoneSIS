@@ -34,7 +34,7 @@ export default function PlatformLoginPage() {
         <div className="mb-6 text-center text-white">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-700"><ShieldCheck size={22} /></div>
           <h1 className="text-xl font-bold">Platform Administration</h1>
-          <p className="mt-1 text-xs text-slate-400">Restricted to SL School Link operators</p>
+          <p className="mt-1 text-xs text-slate-400">Restricted to NextSIS operators</p>
         </div>
         <Card className="p-6">
           <form onSubmit={submit} className="space-y-4">

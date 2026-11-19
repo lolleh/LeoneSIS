@@ -43,7 +43,7 @@ export const config = {
 
   /** Public info shown on the login page */
   platform: {
-    name: 'SL School Link',
+    name: 'NextSIS',
     tagline: 'Multi-School Student Information System — Sierra Leone',
   },
 } as const;

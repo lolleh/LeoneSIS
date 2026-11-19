@@ -1,4 +1,4 @@
-# SL School Link — Multi-School Student Information System
+# NextSIS — Multi-School Student Information System
 
 A production-ready, multi-tenant **Student Information System (SIS)** for schools in
 Sierra Leone. Every school gets its **own dedicated PostgreSQL database** — student

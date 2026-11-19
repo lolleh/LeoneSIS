@@ -1,8 +1,8 @@
 {
-  "name": "sis-platform",
+  "name": "nextsis",
   "version": "0.1.0",
   "private": true,
-  "description": "Multi-School Student Information Management System for Sierra Leone",
+  "description": "NextSIS — Multi-School Student Information Management System for Sierra Leone",
   "workspaces": [
     "apps/api",
     "apps/web",
