@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { Button } from '../components/ui';
-import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, Globe, Sparkles } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, Globe } from 'lucide-react';
 
 interface SchoolOption { code: string; name: string; logo_path: string | null; primary_color: string; education_level: string; district: string }
 
@@ -69,18 +69,21 @@ export default function LoginPage() {
     }
   };
 
-  const accent = selected?.primary_color ?? '#2563eb';
+  // Mint is the default CTA (no school chosen yet); a selected school keeps
+  // its own brand colour. Mint is light, so it takes dark text for contrast.
+  const accent = selected?.primary_color ?? '#2de0a7';
+  const accentText = selected ? '#ffffff' : '#052e22';
   const inputCls =
-    'w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-slate-500 transition outline-none focus:border-blue-400/60 focus:bg-white/[0.09] focus:ring-4 focus:ring-blue-500/10';
+    'w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-slate-500 transition outline-none focus:border-mint-400/60 focus:bg-white/[0.09] focus:ring-4 focus:ring-mint-500/15';
   const labelCls = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400';
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#05070f] text-white lg:flex-row">
       {/* ── Aurora background ──────────────────────────────────────────── */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="aurora-a absolute -left-48 -top-56 h-[36rem] w-[36rem] rounded-full bg-blue-600/35 blur-[120px]" />
-        <div className="aurora-b absolute -right-40 top-1/4 h-[32rem] w-[32rem] rounded-full bg-emerald-500/22 blur-[120px]" />
-        <div className="aurora-c absolute -bottom-40 left-1/3 h-[30rem] w-[30rem] rounded-full bg-amber-500/16 blur-[120px]" />
+        <div className="aurora-a absolute -left-48 -top-56 h-[40rem] w-[40rem] rounded-full bg-mint-500/30 blur-[130px]" />
+        <div className="aurora-b absolute -right-40 top-1/4 h-[32rem] w-[32rem] rounded-full bg-plum-500/24 blur-[120px]" />
+        <div className="aurora-c absolute -bottom-44 left-1/3 h-[24rem] w-[24rem] rounded-full bg-mango-500/16 blur-[120px]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(3,5,12,0.5)_80%)]" />
         <div
           className="absolute inset-0 opacity-[0.035]"
@@ -94,20 +97,17 @@ export default function LoginPage() {
           <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-14 w-14 lg:h-16 lg:w-16" />
           <div>
             <div className="text-xl font-extrabold tracking-tight lg:text-2xl">NextSIS</div>
-            <div className="text-[11px] text-blue-200/80">Multi-School Student Information System</div>
+            <div className="text-[11px] text-mint-300/90">Multi-School Student Information System</div>
           </div>
         </header>
 
         <div className="hidden max-w-2xl lg:block">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11px] font-medium text-blue-200 backdrop-blur">
-            <Sparkles size={12} className="text-amber-300" /> Built for Sierra Leone's schools
-          </span>
-          <h1 className="mt-6 text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
+          <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
             Every school,
             <br />
             one secure platform.
             <br />
-            <span className="bg-gradient-to-r from-sky-300 via-blue-300 to-emerald-300 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-mint-400 from-10% via-plum-400 via-72% to-mango-400 to-100% bg-clip-text text-transparent">
               Your data, fully yours.
             </span>
           </h1>
@@ -129,7 +129,13 @@ export default function LoginPage() {
             <div className="text-lg font-extrabold tracking-tight">NextSIS</div>
           </div>
 
-          <div className="ns-enter rounded-[28px] border border-white/10 bg-white/[0.045] p-7 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+          <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.045] p-7 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+            {/* Mint 50 · Purple 30 · Mango 10 accent hairline */}
+            <div
+              className="absolute inset-x-0 top-0 h-[3px]"
+              style={{ background: 'linear-gradient(90deg, #2de0a7 0%, #2de0a7 50%, #8b5cf6 80%, #ffb443 100%)' }}
+              aria-hidden
+            />
             {/* Card header */}
             <div className="mb-6 flex items-center gap-3.5">
               <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg" style={{ width: 52, height: 52 }}>
@@ -153,7 +159,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => { setDropOpen((o) => !o); setQuery(''); }}
-                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-left text-sm transition hover:border-white/20 focus:border-blue-400/60 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-left text-sm transition hover:border-white/20 focus:border-mint-400/60 focus:outline-none focus:ring-4 focus:ring-mint-500/15"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       {selected ? (
@@ -190,7 +196,7 @@ export default function LoginPage() {
                             key={s.code}
                             type="button"
                             onClick={() => { setSelected(s); setDropOpen(false); }}
-                            className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-white/[0.06] ${selected?.code === s.code ? 'bg-blue-500/15' : ''}`}
+                            className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-white/[0.06] ${selected?.code === s.code ? 'bg-mint-500/18' : ''}`}
                           >
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: s.primary_color }}>
                               {s.name.slice(0, 2).toUpperCase()}
@@ -251,11 +257,11 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 rounded border-white/20 bg-white/10 accent-blue-500"
+                    className="h-4 w-4 rounded border-white/20 bg-white/10 accent-mint-500"
                   />
                   Remember my school
                 </label>
-                <Link to="/forgot-password" className="text-xs font-semibold text-blue-300 transition hover:text-blue-200 hover:underline">
+                <Link to="/forgot-password" className="text-xs font-semibold text-mint-300 transition hover:text-mint-100 hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -269,8 +275,8 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 loading={busy}
-                className="w-full py-3 text-[15px] tracking-wide"
-                style={{ backgroundColor: accent, boxShadow: `0 12px 32px -10px ${accent}80` }}
+                className="w-full py-3 text-[15px] font-bold tracking-wide"
+                style={{ backgroundColor: accent, color: accentText, boxShadow: `0 12px 32px -10px ${accent}80` }}
               >
                 {busy ? 'Signing in…' : 'Sign in'}
               </Button>
@@ -280,7 +286,7 @@ export default function LoginPage() {
           {/* Under-card links */}
           <div className="ns-enter-delay mt-6 space-y-2.5 text-center text-xs">
             <p className="flex items-center justify-center gap-1.5 text-slate-500">
-              <ShieldCheck size={13} className="text-emerald-400/80" />
+              <ShieldCheck size={13} className="text-mint-400/80" />
               School-scoped sessions · your data never leaves your school
             </p>
             <p className="text-slate-500">

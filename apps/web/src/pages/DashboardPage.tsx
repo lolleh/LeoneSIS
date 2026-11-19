@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from 'recharts';
 
-const COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed'];
+/** House palette: Mint 50 · Purple 30 · Mango 10 (plus alert red). */
+const COLORS = ['#2de0a7', '#8b5cf6', '#ffb443', '#dc2626', '#0ea47a'];
 
 export default function DashboardPage() {
   const { session } = useAuth();
@@ -30,14 +31,14 @@ export default function DashboardPage() {
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Good day, {firstName}</h1>
+          <h1 className="text-xl font-bold text-slate-900">Good day, <span className="bg-gradient-to-r from-mint-600 to-plum-600 bg-clip-text text-transparent">{firstName}</span></h1>
           <p className="text-sm text-slate-500">Here's what's happening at your school today.</p>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Active Students" value={data.totals.students} icon={<GraduationCap size={20} />} />
-          <StatCard label="Teachers" value={data.totals.teachers} icon={<Users size={20} />} accent="bg-emerald-50 text-emerald-700" />
-          <StatCard label="Parents / Guardians" value={data.totals.parents} icon={<UserRound size={20} />} accent="bg-violet-50 text-violet-700" />
-          <StatCard label="Classes" value={data.totals.classes} icon={<BookOpen size={20} />} accent="bg-amber-50 text-amber-700" />
+          <StatCard label="Active Students" value={data.totals.students} icon={<GraduationCap size={20} />} accent="bg-mint-50 text-mint-700" />
+          <StatCard label="Teachers" value={data.totals.teachers} icon={<Users size={20} />} accent="bg-mint-100 text-mint-700" />
+          <StatCard label="Parents / Guardians" value={data.totals.parents} icon={<UserRound size={20} />} accent="bg-plum-50 text-plum-700" />
+          <StatCard label="Classes" value={data.totals.classes} icon={<BookOpen size={20} />} accent="bg-mango-50 text-mango-700" />
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
@@ -50,7 +51,7 @@ export default function DashboardPage() {
                     <XAxis dataKey="day" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} unit="%" />
                     <Tooltip />
-                    <Line type="monotone" dataKey="pct" stroke="#2563eb" strokeWidth={2.5} dot={false} />
+                    <Line type="monotone" dataKey="pct" stroke="#0ea47a" strokeWidth={2.5} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               ) : <EmptyState title="No attendance data yet" />}
@@ -83,7 +84,7 @@ export default function DashboardPage() {
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                   <Tooltip />
-                  <Bar dataKey="n" fill="#2563eb" radius={[6, 6, 0, 0]} name="Students" />
+                  <Bar dataKey="n" fill="#2de0a7" radius={[6, 6, 0, 0]} name="Students" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -91,17 +92,17 @@ export default function DashboardPage() {
           <Card>
             <CardHeader title="Alerts" />
             <div className="space-y-3 px-5 pb-5">
-              <div className="flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3">
-                <Clock size={18} className="text-amber-600" />
-                <div><div className="text-sm font-semibold text-amber-800">{attToday['late'] ?? 0} late today</div></div>
+              <div className="flex items-center gap-3 rounded-xl bg-mango-50 px-4 py-3">
+                <Clock size={18} className="text-mango-600" />
+                <div><div className="text-sm font-semibold text-mango-700">{attToday['late'] ?? 0} late today</div></div>
               </div>
               <div className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3">
                 <AlertTriangle size={18} className="text-red-600" />
                 <div><div className="text-sm font-semibold text-red-800">{attToday['absent'] ?? 0} absent today</div></div>
               </div>
-              <div className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-3">
-                <ClipboardList size={18} className="text-blue-600" />
-                <div><div className="text-sm font-semibold text-blue-800">{data.pendingResults} result submissions pending review</div></div>
+              <div className="flex items-center gap-3 rounded-xl bg-plum-50 px-4 py-3">
+                <ClipboardList size={18} className="text-plum-600" />
+                <div><div className="text-sm font-semibold text-plum-700">{data.pendingResults} result submissions pending review</div></div>
               </div>
               {data.announcements.slice(0, 3).map((a: any) => (
                 <div key={a.id} className="rounded-xl bg-slate-50 px-4 py-3">
@@ -121,14 +122,14 @@ export default function DashboardPage() {
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Hello, {firstName}</h1>
+          <h1 className="text-xl font-bold text-slate-900">Hello, <span className="bg-gradient-to-r from-mint-600 to-plum-600 bg-clip-text text-transparent">{firstName}</span></h1>
           <p className="text-sm text-slate-500">Your classes and tasks for today.</p>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Classes assigned" value={data.assignments.length} icon={<BookOpen size={20} />} />
-          <StatCard label="Attendance pending today" value={data.attendancePending.length} icon={<CalendarCheck size={20} />} accent="bg-amber-50 text-amber-700" />
-          <StatCard label="Draft results" value={data.draftResults} icon={<ClipboardList size={20} />} accent="bg-violet-50 text-violet-700" />
-          <StatCard label="Recent conversations" value={data.recentConversations} icon={<ClipboardList size={20} />} accent="bg-emerald-50 text-emerald-700" />
+          <StatCard label="Classes assigned" value={data.assignments.length} icon={<BookOpen size={20} />} accent="bg-mint-50 text-mint-700" />
+          <StatCard label="Attendance pending today" value={data.attendancePending.length} icon={<CalendarCheck size={20} />} accent="bg-mango-50 text-mango-700" />
+          <StatCard label="Draft results" value={data.draftResults} icon={<ClipboardList size={20} />} accent="bg-plum-50 text-plum-700" />
+          <StatCard label="Recent conversations" value={data.recentConversations} icon={<ClipboardList size={20} />} accent="bg-mint-100 text-mint-700" />
         </div>
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
@@ -168,14 +169,14 @@ export default function DashboardPage() {
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Hi, {firstName}</h1>
+          <h1 className="text-xl font-bold text-slate-900">Hi, <span className="bg-gradient-to-r from-mint-600 to-plum-600 bg-clip-text text-transparent">{firstName}</span></h1>
           <p className="text-sm text-slate-500">Your school day at a glance.</p>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Attendance" value={data.attendance.pct !== null ? `${data.attendance.pct}%` : '—'} icon={<CalendarCheck size={20} />} accent="bg-emerald-50 text-emerald-700" />
-          <StatCard label="Present days" value={data.attendance.counts.find((c: any) => c.status === 'present')?.n ?? 0} icon={<CheckCircle2 size={20} />} />
+          <StatCard label="Attendance" value={data.attendance.pct !== null ? `${data.attendance.pct}%` : '—'} icon={<CalendarCheck size={20} />} accent="bg-mint-50 text-mint-700" />
+          <StatCard label="Present days" value={data.attendance.counts.find((c: any) => c.status === 'present')?.n ?? 0} icon={<CheckCircle2 size={20} />} accent="bg-mint-100 text-mint-700" />
           <StatCard label="Absent days" value={data.attendance.counts.find((c: any) => c.status === 'absent')?.n ?? 0} icon={<AlertTriangle size={20} />} accent="bg-red-50 text-red-700" />
-          <StatCard label="Late days" value={data.attendance.counts.find((c: any) => c.status === 'late')?.n ?? 0} icon={<Clock size={20} />} accent="bg-amber-50 text-amber-700" />
+          <StatCard label="Late days" value={data.attendance.counts.find((c: any) => c.status === 'late')?.n ?? 0} icon={<Clock size={20} />} accent="bg-mango-50 text-mango-700" />
         </div>
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>
@@ -218,7 +219,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold text-slate-900">Welcome, {firstName}</h1>
+        <h1 className="text-xl font-bold text-slate-900">Welcome, <span className="bg-gradient-to-r from-mint-600 to-plum-600 bg-clip-text text-transparent">{firstName}</span></h1>
         <p className="text-sm text-slate-500">Monitor your children's school life.</p>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
@@ -226,7 +227,7 @@ export default function DashboardPage() {
         {data.children.map((c: any) => (
           <Card key={c.id} className="p-5">
             <div className="mb-3 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-mint-50 text-sm font-bold text-mint-700">
                 {c.first_name[0]}{c.last_name[0]}
               </div>
               <div>
@@ -234,7 +235,7 @@ export default function DashboardPage() {
                 <div className="text-xs text-slate-500">{c.class_name ?? '—'} · {c.admission_no}</div>
               </div>
               <div className="ml-auto text-right">
-                <div className="text-lg font-bold text-emerald-600">{c.attendance.pct !== null ? `${c.attendance.pct}%` : '—'}</div>
+                <div className="text-lg font-bold text-mint-600">{c.attendance.pct !== null ? `${c.attendance.pct}%` : '—'}</div>
                 <div className="text-[10px] text-slate-400">attendance</div>
               </div>
             </div>
@@ -265,9 +266,9 @@ export function TimetableGrid({ slots }: { slots: any[] }) {
             <div className="mb-2 text-center text-xs font-bold text-slate-600">{d}</div>
             <div className="space-y-2">
               {slots.filter((s) => s.day_of_week === di + 1).map((s: any, i: number) => (
-                <div key={i} className="rounded-xl bg-blue-50 px-3 py-2 ring-1 ring-blue-100">
-                  <div className="text-xs font-semibold text-blue-800">{s.subject ?? s.subject_name ?? '—'}</div>
-                  <div className="text-[10px] text-blue-600">{s.start_time?.slice(0, 5)}–{s.end_time?.slice(0, 5)} {s.room ? `· ${s.room}` : ''}</div>
+                <div key={i} className="rounded-xl bg-mint-50 px-3 py-2 ring-1 ring-mint-100">
+                  <div className="text-xs font-semibold text-mint-700">{s.subject ?? s.subject_name ?? '—'}</div>
+                  <div className="text-[10px] text-mint-600">{s.start_time?.slice(0, 5)}–{s.end_time?.slice(0, 5)} {s.room ? `· ${s.room}` : ''}</div>
                 </div>
               ))}
               {slots.filter((s) => s.day_of_week === di + 1).length === 0 && (
