@@ -103,12 +103,11 @@ export default function LoginPage() {
 
         <div className="hidden max-w-2xl lg:block">
           <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
-            Every school,
+            One platform.
             <br />
-            one secure platform.
-            <br />
-            <span className="bg-gradient-to-r from-mint-400 from-10% via-plum-400 via-72% to-mango-400 to-100% bg-clip-text text-transparent">
-              Your data, fully yours.
+            Every school.
+            <span className="mt-2 block bg-gradient-to-r from-mint-400 from-10% via-plum-400 via-72% to-mango-400 to-100% bg-clip-text text-2xl leading-snug text-transparent xl:text-3xl">
+              Smarter education management
             </span>
           </h1>
         </div>
