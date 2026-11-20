@@ -114,6 +114,7 @@ export default function PlatformPage() {
         <SchoolDetailModal
           school={detailFor}
           onClose={() => setDetailFor(null)}
+          onToast={(msg) => setToast({ msg, tone: 'green' })}
           onDone={(msg) => { setDetailFor(null); setToast({ msg, tone: 'green' }); load(); }}
         />
       )}
@@ -291,11 +292,15 @@ function SubscriptionModal({ school, onClose, onDone }: { school: any; onClose: 
 
 /** Click a school in the list to edit it or browse every enrolled student. */
 function SchoolDetailModal({
-  school, onClose, onDone,
-}: { school: any; onClose: () => void; onDone: (msg: string) => void }) {
-  const [tab, setTab] = useState<'details' | 'students'>('details');
+  school, onClose, onDone, onToast,
+}: { school: any; onClose: () => void; onDone: (msg: string) => void; onToast: (msg: string) => void }) {
+  const [tab, setTab] = useState<'details' | 'students' | 'users'>('details');
   const [detail, setDetail] = useState<any>(null);
   const [students, setStudents] = useState<any[] | null>(null);
+  const [users, setUsers] = useState<any[] | null>(null);
+  const [userQuery, setUserQuery] = useState('');
+  const [userRole, setUserRole] = useState('');
+  const [resetFor, setResetFor] = useState<any | null>(null);
   const [query, setQuery] = useState('');
   const [f, setF] = useState<any>({});
   const [busy, setBusy] = useState(false);
@@ -323,6 +328,14 @@ function SchoolDetailModal({
       .then((d) => setStudents(d.students)).catch((e: any) => setError(e.message));
   }, [tab, school.code, query]);
 
+  useEffect(() => {
+    if (tab !== 'users') return;
+    setUsers(null);
+    api<{ users: any[] }>('GET',
+      `/platform/schools/${school.code}/users?q=${encodeURIComponent(userQuery)}&role=${encodeURIComponent(userRole)}`)
+      .then((d) => setUsers(d.users)).catch((e: any) => setError(e.message));
+  }, [tab, school.code, userQuery, userRole]);
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError('');
     try {
@@ -339,7 +352,7 @@ function SchoolDetailModal({
   return (
     <Modal title={`${school.name} (${school.code})`} onClose={onClose} wide>
       <div className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1">
-        {(['details', 'students'] as const).map((t) => (
+        {(['details', 'students', 'users'] as const).map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
             className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold capitalize ${tab === t ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>
             {t}
@@ -394,6 +407,39 @@ function SchoolDetailModal({
             </div>
           </form>
         )
+      ) : tab === 'users' ? (
+        <div>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <div className="relative min-w-[200px] flex-1">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder="Search name, username or email…" className="pl-9" />
+            </div>
+            <Select value={userRole} onChange={(e) => setUserRole(e.target.value)} className="max-w-[180px]">
+              <option value="">All roles</option>
+              <option value="admin">Admin</option><option value="teacher">Teacher</option>
+              <option value="student">Student</option><option value="parent">Parent</option>
+            </Select>
+          </div>
+          {!users ? <Loading /> : users.length === 0 ? (
+            <EmptyState icon={<Users size={20} />} title="No users found" />
+          ) : (
+            <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
+              <Table head={['Name', 'Username', 'Role', 'Status', '']}>
+                {users.map((u) => (
+                  <tr key={u.id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-2.5 text-xs font-semibold text-slate-800">{u.full_name}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-slate-500">{u.username}</td>
+                    <td className="px-4 py-2.5"><Badge tone={u.role === 'admin' ? 'blue' : 'slate'}>{u.role}</Badge></td>
+                    <td className="px-4 py-2.5"><Badge tone={u.status === 'active' ? 'green' : 'red'}>{u.status}</Badge></td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button className="text-xs font-semibold text-plum-600 hover:underline" onClick={() => setResetFor(u)}>Reset password</button>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          )}
+        </div>
       ) : (
         <div>
           <div className="relative mb-3 max-w-sm">
@@ -422,6 +468,49 @@ function SchoolDetailModal({
           )}
         </div>
       )}
+      {resetFor && (
+        <ResetPasswordModal
+          school={school} user={resetFor}
+          onClose={() => setResetFor(null)}
+          onDone={(msg) => { setResetFor(null); onToast(msg); }}
+        />
+      )}
+    </Modal>
+  );
+}
+
+/** Platform-wide password reset for any account in a school database. */
+function ResetPasswordModal({
+  school, user, onClose, onDone,
+}: { school: any; user: any; onClose: () => void; onDone: (msg: string) => void }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      await api('PATCH', `/platform/schools/${school.code}/users/${user.id}/password`, { password });
+      onDone(`Password reset for ${user.full_name} (${user.username}).`);
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title="Reset password" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="rounded-xl bg-plum-50 px-4 py-3 text-xs text-plum-800">
+          Resetting <strong>{user.full_name}</strong> ({user.username}) · {user.role} in {school.name}.
+          Their existing sessions will be signed out.
+        </div>
+        <Field label="New password" required hint="At least 8 characters">
+          <Input type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+        </Field>
+        {error && <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={busy}>Reset password</Button>
+        </div>
+      </form>
     </Modal>
   );
 }

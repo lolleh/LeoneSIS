@@ -127,9 +127,9 @@ The same credentials work in every school — select the school first on the log
 | ------- | --------------------------- | ------------- |
 | Admin   | `admin`                     | `Admin@2026!` |
 | Admin (all schools) | `vlolleh`       | `password`    |
-| Teacher | `teacher1` / `teacher2`     | `Teach@2026!` |
-| Student | `student1` … `student6`     | `Stud@2026!`  |
-| Parent  | `parent1` / `parent2`       | `Parent@2026!`|
+| Teacher | `teacher1` / `teacher2`     | `password`    |
+| Student | `student1` … `student6`     | `password`    |
+| Parent  | `parent1` / `parent2`       | `password`    |
 
 `vlolleh` is Vamba Lolleh's account. Because each school has its own database, the seed
 script creates/verifies it in **every** school database, so the same username and
@@ -137,6 +137,9 @@ password works whichever school you select on the login page. It is also bootstr
 as a **platform administrator** on API startup, so the same credentials work at
 `/platform-login`. From the platform console, click a school name to edit its details
 or view every student enrolled there (searchable by name or admission number).
+The **Users** tab lists every account in that school (admin, teacher, student, parent)
+and lets the platform admin reset any of their passwords; existing sessions are
+revoked on reset.
 
 The **first platform administrator** is bootstrapped automatically on first API boot —
 check the API log for the generated username/password. To regenerate, delete the row

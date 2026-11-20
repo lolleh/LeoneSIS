@@ -246,6 +246,51 @@ router.get('/schools/:code/students', ah(async (req, res) => {
   res.json({ students: rows });
 }));
 
+// ── Any user in a school (all roles), for platform-admin password resets ───
+router.get('/schools/:code/users', ah(async (req, res) => {
+  const { rows: schoolRows } = await cq(`SELECT db_name FROM schools WHERE code = $1`, [req.params.code]);
+  const school = schoolRows[0];
+  if (!school) throw notFound('School not found');
+  const q = String(req.query.q ?? '').trim();
+  const role = String(req.query.role ?? '').trim();
+  const limit = Math.min(Number(req.query.limit ?? 500) || 500, 1000);
+  const { rows } = await tenantQuery(school.db_name,
+    `SELECT id, username, full_name, email, phone, role, status, last_login_at, created_at
+     FROM users
+     WHERE ($1 = '' OR username ILIKE '%' || $1 || '%' OR full_name ILIKE '%' || $1 || '%' OR email ILIKE '%' || $1 || '%')
+       AND ($2 = '' OR role::text = $2)
+     ORDER BY role, full_name LIMIT $3`,
+    [q, role, limit],
+  );
+  res.json({ users: rows });
+}));
+
+router.patch('/schools/:code/users/:userId/password', ah(async (req, res) => {
+  const body = parseBody(z.object({ password: z.string().min(8).max(72) }), req.body);
+  const { rows: schoolRows } = await cq(`SELECT db_name, name FROM schools WHERE code = $1`, [req.params.code]);
+  const school = schoolRows[0];
+  if (!school) throw notFound('School not found');
+  const { rows: userRows } = await tenantQuery(school.db_name,
+    `SELECT id, username, full_name, role FROM users WHERE id = $1`, [req.params.userId],
+  );
+  const user = userRows[0];
+  if (!user) throw notFound('User not found in this school');
+
+  const hash = await bcrypt.hash(body.password, config.auth.bcryptRounds);
+  await tenantQuery(school.db_name,
+    `UPDATE users SET password_hash = $1, must_change_password = true, updated_at = now() WHERE id = $2`,
+    [hash, req.params.userId],
+  );
+  // Kill any existing sessions for this user.
+  await tenantQuery(school.db_name,
+    `UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+    [req.params.userId],
+  );
+  await platformAudit('user_password_reset', null, 'user', req.params.userId,
+    { school: req.params.code, username: user.username, role: user.role }, req.ip);
+  res.json({ ok: true, message: `Password reset for ${user.full_name ?? user.username} (${user.role}).` });
+}));
+
 // ── Lifecycle: suspend / reactivate / deactivate ───────────────────────────
 router.patch('/schools/:code/status', ah(async (req, res) => {
   const body = parseBody(z.object({ status: z.enum(['active', 'suspended', 'inactive']), notes: z.string().max(500).optional() }), req.body);

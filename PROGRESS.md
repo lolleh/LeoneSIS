@@ -193,6 +193,21 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
 - ✅ E2E suite expanded from 26 → 28 tests (platform login for vlolleh, school
   edit + cross-database student listing)
 
+## Phase 12 — Uniform demo passwords and platform password resets (implemented & E2E-tested)
+- ✅ All student, teacher and parent accounts in every sample school use the
+  password `password` (seed flag `ensureCommonPasswords()` reapplies it on every
+  seed run). School admin accounts keep `Admin@2026!`
+- ✅ `GET /api/platform/schools/:code/users` lists every account in a school,
+  filterable by name/username/email and role
+- ✅ `PATCH /api/platform/schools/:code/users/:userId/password` lets a platform
+  admin reset any account's password (student, parent, teacher or school admin),
+  revokes refresh tokens and writes a platform audit entry
+- ✅ Platform console school modal gains a **Users** tab with search, role filter
+  and a Reset password dialog
+- ✅ E2E suite expanded from 28 → 29 tests (all four roles visible, student and
+  school-admin password resets verified by logging in with the new credentials
+  and rejecting the old one)
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication

@@ -705,3 +705,33 @@ test('platform admin can edit school details and list every enrolled student', a
   assert.ok(roster.students.some((s) => s.class_name), 'class information included');
   assert.ok(roster.students.every((s) => s.admission_no && s.first_name));
 });
+
+test('platform admin can list every user in a school and reset any password', async () => {
+  const code = process.env.TEST_SCHOOL_CODE;
+  const { data } = await api('GET', `/platform/schools/${code}/users`, { token: platformToken, expect: 200 });
+  for (const role of ['admin', 'teacher', 'student', 'parent']) {
+    assert.ok(data.users.some((u) => u.role === role), `${role} accounts are visible to platform admin`);
+  }
+
+  const student = data.users.find((u) => u.role === 'student');
+  await api('PATCH', `/platform/schools/${code}/users/${student.id}/password`, {
+    token: platformToken, body: { password: 'Reset@12345' }, expect: 200,
+  });
+  const studentLogin = await api('POST', '/auth/login', {
+    body: { school: code, identifier: student.username, password: 'Reset@12345' }, expect: 200,
+  });
+  assert.equal(studentLogin.data.user.role, 'student');
+  await api('POST', '/auth/login', {
+    body: { school: code, identifier: student.username, password: 'Stud@2026!' }, expect: 401,
+  });
+
+  // Admin accounts can be reset too.
+  const schoolAdmin = data.users.find((u) => u.role === 'admin');
+  await api('PATCH', `/platform/schools/${code}/users/${schoolAdmin.id}/password`, {
+    token: platformToken, body: { password: 'AdminReset@1' }, expect: 200,
+  });
+  const adminLogin = await api('POST', '/auth/login', {
+    body: { school: code, identifier: schoolAdmin.username, password: 'AdminReset@1' }, expect: 200,
+  });
+  assert.equal(adminLogin.data.user.role, 'admin');
+});

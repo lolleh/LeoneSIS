@@ -13,9 +13,9 @@
  *
  * All schools share the same demo credentials so switching schools is easy:
  *   admin / Admin@2026!
- *   teacher1 / Teach@2026!   teacher2 / Teach@2026!
- *   parent1 / Parent@2026!   parent2 / Parent@2026!
- *   student1 … student6 / Stud@2026!
+ *   teacher1 / password      teacher2 / password
+ *   parent1 / password       parent2 / password
+ *   student1 … student6 / password
  */
 import 'dotenv/config';
 import { Client } from 'pg';
@@ -27,12 +27,14 @@ import { config, dbUrl } from '../apps/api/src/config.js';
 import { SUBJECT_CATALOGUE } from '../apps/api/src/data/sierraLeone.js';
 
 const ADMIN_PASSWORD = 'Admin@2026!';
+// Students, teachers and parents in every sample school share this password.
+const DEMO_USER_PASSWORD = 'password';
 // Shared school-admin account that works in every school database.
 const CROSS_SCHOOL_ADMIN = { username: 'vlolleh', password: 'password', fullName: 'Vamba Lolleh' };
 const DEPRECATED_ADMIN_USERNAME = 'vllleh'; // earlier typo — removed on each seed run
-const TEACHER_PASSWORD = 'Teach@2026!';
-const PARENT_PASSWORD = 'Parent@2026!';
-const STUDENT_PASSWORD = 'Stud@2026!';
+const TEACHER_PASSWORD = DEMO_USER_PASSWORD;
+const PARENT_PASSWORD = DEMO_USER_PASSWORD;
+const STUDENT_PASSWORD = DEMO_USER_PASSWORD;
 
 type Level = 'primary' | 'jss' | 'sss';
 
@@ -369,6 +371,23 @@ async function seedSchool(spec: SchoolSpec) {
   console.log(`  code ${reg.code} · ${classRows.length} classes · ${studentIds.length} students · 2 teachers · 2 parents`);
 }
 
+/** Students, teachers and parents use one shared demo password in every school. */
+async function ensureCommonPasswords() {
+  const { rows } = await central.query<{ db_name: string }>(`SELECT db_name FROM schools`);
+  const hash = await bcrypt.hash(DEMO_USER_PASSWORD, config.auth.bcryptRounds);
+  let changed = 0;
+  for (const school of rows) {
+    const { query: q } = await tenantPool(school.db_name);
+    const r = await q(
+      `UPDATE users SET password_hash = $1, must_change_password = false
+       WHERE role IN ('student','teacher','parent')`,
+      [hash],
+    );
+    changed += r.rowCount ?? 0;
+  }
+  console.log(`Demo passwords: "${DEMO_USER_PASSWORD}" set for ${changed} student/teacher/parent account(s).`);
+}
+
 /**
  * School databases are isolated, so a "login to any school" account has to be
  * present in every one of them. Run this after seeding (and on every seed run)
@@ -422,11 +441,12 @@ async function main() {
   console.log('   The other eight schools — JSS + SSS only');
   console.log('   Login: select a school, then use any of:');
   console.log('     admin / Admin@2026!');
-  console.log('     teacher1 or teacher2 / Teach@2026!');
-  console.log('     parent1 or parent2 / Parent@2026!');
-  console.log('     student1 … student6 / Stud@2026!');
+  console.log(`     teacher1 or teacher2 / ${DEMO_USER_PASSWORD}`);
+  console.log(`     parent1 or parent2 / ${DEMO_USER_PASSWORD}`);
+  console.log(`     student1 … student6 / ${DEMO_USER_PASSWORD}`);
 
   // Always run: reaches existing schools even when seeding was skipped.
+  await ensureCommonPasswords();
   await ensureCrossSchoolAdmin();
   console.log(`   All schools: ${CROSS_SCHOOL_ADMIN.username} / ${CROSS_SCHOOL_ADMIN.password} (Vamba Lolleh, admin)`);
 }
