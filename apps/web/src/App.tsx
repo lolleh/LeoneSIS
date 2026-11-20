@@ -23,6 +23,7 @@ const MessagesPage = lazy(() => import('./pages/MessagesPage'));
 const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const MyResultsPage = lazy(() => import('./pages/MyResultsPage'));
+const MyAttendancePage = lazy(() => import('./pages/MyAttendancePage'));
 const ChildrenPage = lazy(() => import('./pages/ChildrenPage'));
 const FeesPage = lazy(() => import('./pages/FeesPage'));
 const HomeworkPage = lazy(() => import('./pages/HomeworkPage'));
@@ -75,6 +76,7 @@ export default function App() {
               <Route path="/settings" element={<Protected roles={['admin']}><SettingsPage /></Protected>} />
               <Route path="/my-results" element={<Protected roles={['student', 'parent']}><MyResultsPage /></Protected>} />
               <Route path="/children" element={<Protected roles={['parent']}><ChildrenPage /></Protected>} />
+              <Route path="/my-attendance" element={<Protected roles={['student']}><MyAttendancePage /></Protected>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Button, Card, EmptyState, Field, Input, Loading, Modal, Select, Textarea, Toast } from '../components/ui';
-import { MessageSquare, Plus, Send, Users } from 'lucide-react';
+import { MessageSquare, Paperclip, Plus, Send, Users, X } from 'lucide-react';
 
 export default function MessagesPage() {
   const { session } = useAuth();
@@ -12,6 +12,8 @@ export default function MessagesPage() {
   const [active, setActive] = useState<string | null>(null);
   const [thread, setThread] = useState<any[] | null>(null);
   const [reply, setReply] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const [sending, setSending] = useState(false);
   const [showCompose, setShowCompose] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -35,15 +37,26 @@ export default function MessagesPage() {
 
   const sendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reply.trim() || !active) return;
-    const body = reply; setReply('');
+    if ((!reply.trim() && files.length === 0) || !active) return;
+    const text = reply;
+    setReply(''); setFiles([]); setSending(true);
     try {
-      await api('POST', `/comms/conversations/${active}/messages`, { message: body });
+      if (files.length) {
+        const form = new FormData();
+        form.append('message', text);
+        for (const file of files) form.append('attachments', file);
+        await api('POST', `/comms/conversations/${active}/messages`, form);
+      } else {
+        await api('POST', `/comms/conversations/${active}/messages`, { message: text });
+      }
       const d = await api<{ messages: any[] }>('GET', `/comms/conversations/${active}`);
       setThread(d.messages);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
       loadConvs();
-    } catch (e: any) { setToast({ msg: e.message, tone: 'red' }); }
+    } catch (e: any) {
+      setReply(text); setFiles(files);
+      setToast({ msg: e.message, tone: 'red' });
+    } finally { setSending(false); }
   };
 
   return (
@@ -79,6 +92,15 @@ export default function MessagesPage() {
           <EmptyState icon={<MessageSquare size={22} />} title="Select a conversation" />
         ) : (
           <>
+            <div className="border-b border-slate-100 px-5 py-3">
+              <div className="text-sm font-bold text-slate-900">
+                {(convs ?? []).find((c) => c.id === active)?.subject || 'Conversation'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                {((convs ?? []).find((c) => c.id === active)?.others ?? []).length > 1 ? 'Group message · ' : 'With '}
+                {((convs ?? []).find((c) => c.id === active)?.others ?? []).map((o: any) => o.name).join(', ') || '—'}
+              </div>
+            </div>
             <div className="flex-1 space-y-3 overflow-y-auto p-5">
               {thread.map((m) => {
                 const mine = m.sender_id === session?.user.id;
@@ -86,7 +108,22 @@ export default function MessagesPage() {
                   <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${mine ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-800'}`}>
                       {!mine && <div className="mb-0.5 text-[10px] font-bold text-slate-500">{m.sender_name} · <span className="capitalize">{m.sender_role}</span></div>}
-                      <div className="whitespace-pre-wrap">{m.body}</div>
+                      {m.body && <div className="whitespace-pre-wrap">{m.body}</div>}
+                      {(m.attachments ?? []).length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {m.attachments.map((a: any) => (
+                            <a
+                              key={a.id}
+                              href={a.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium ${mine ? 'bg-white/15 hover:bg-white/25' : 'bg-white hover:bg-slate-50'}`}
+                            >
+                              <Paperclip size={11} /> <span className="truncate">{a.fileName}</span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
                       <div className={`mt-1 text-right text-[10px] ${mine ? 'text-blue-200' : 'text-slate-400'}`}>{new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                     </div>
                   </div>
@@ -94,9 +131,28 @@ export default function MessagesPage() {
               })}
               <div ref={bottomRef} />
             </div>
-            <form onSubmit={sendReply} className="flex gap-2 border-t border-slate-100 p-4">
-              <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Type a reply…" />
-              <Button type="submit" disabled={!reply.trim()}><Send size={15} /></Button>
+            <form onSubmit={sendReply} className="border-t border-slate-100 p-4">
+              {files.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {files.map((file, i) => (
+                    <span key={`${file.name}-${i}`} className="flex items-center gap-1 rounded-lg bg-plum-50 px-2 py-1 text-[11px] font-medium text-plum-700">
+                      <Paperclip size={11} /> <span className="max-w-[180px] truncate">{file.name}</span>
+                      <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label="Remove attachment">
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Type a reply or attach a file…" />
+                <label className="flex cursor-pointer items-center justify-center rounded-xl border border-slate-200 px-3 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700" title="Attach files">
+                  <Paperclip size={16} />
+                  <input type="file" multiple hidden onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
+                </label>
+                <Button type="submit" loading={sending} disabled={!reply.trim() && files.length === 0}><Send size={15} /></Button>
+              </div>
+              <div className="mt-1.5 text-[10px] text-slate-400">Up to 5 files, 10 MB each. You can send a file without typing a message.</div>
             </form>
           </>
         )}

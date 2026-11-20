@@ -191,15 +191,17 @@ export default function AppLayout() {
                     <div className="text-xs font-semibold text-slate-800">{session?.user.fullName}</div>
                     <div className="text-[11px] text-slate-400">{session?.user.email ?? session?.user.username}</div>
                   </div>
-                  <button
-                    onClick={async () => { await logout(); nav('/'); }}
-                    className="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-left text-xs font-medium text-red-600 hover:bg-red-50"
-                  >
-                    <LogOut size={14} /> Sign out
-                  </button>
                 </div>
               )}
             </div>
+            {/* Sign out is always visible — no need to open the profile menu */}
+            <button
+              onClick={async () => { await logout(); nav('/'); }}
+              className="ml-1 flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              title="Sign out"
+            >
+              <LogOut size={15} /> <span className="hidden sm:inline">Sign out</span>
+            </button>
           </div>
         </header>
 

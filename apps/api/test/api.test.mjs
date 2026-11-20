@@ -623,3 +623,57 @@ test('an existing student can be linked to an existing parent', async () => {
   assert.ok(dash.data.children.some((c) => c.id === student.id), 'parent portal shows the linked child');
   assert.equal(dash.data.allChildren.length, 1);
 });
+
+test('student can reply to individual and group conversations with file attachments', async () => {
+  const { data: profile } = await api('GET', `/students/${students[0].id}`, { token: adminToken, expect: 200 });
+  const studentUserId = profile.student.user_id;
+  assert.ok(studentUserId, 'student has a portal account');
+
+  const started = await api('POST', '/comms/conversations', {
+    token: adminToken, expect: 201,
+    body: {
+      recipientIds: [studentUserId],
+      subject: 'E2E individual thread',
+      message: 'Please reply with a file',
+    },
+  });
+  assert.ok(started.data.conversationId);
+
+  const { data: list } = await api('GET', '/comms/conversations', { token: studentToken, expect: 200 });
+  const conv = list.conversations.find((c) => c.subject === 'E2E individual thread');
+  assert.ok(conv, 'student sees the individual conversation');
+
+  const form = new FormData();
+  form.append('message', 'Here is my homework');
+  form.append('attachments', new Blob(['hello from a student'], { type: 'text/plain' }), 'homework.txt');
+  const sent = await fetch(`${BASE}/comms/conversations/${conv.id}/messages`, {
+    method: 'POST', headers: { authorization: `Bearer ${studentToken}` }, body: form,
+  });
+  assert.equal(sent.status, 201);
+
+  const { data: thread } = await api('GET', `/comms/conversations/${conv.id}`, { token: studentToken, expect: 200 });
+  const reply = thread.messages.find((m) => m.body === 'Here is my homework');
+  assert.ok(reply, 'reply is in the thread');
+  assert.equal(reply.attachments.length, 1);
+  assert.equal(reply.attachments[0].fileName, 'homework.txt');
+
+  const file = await fetch(BASE + reply.attachments[0].url.replace(/^\/api/, ''), {
+    headers: { authorization: `Bearer ${studentToken}` },
+  });
+  assert.equal(file.status, 200);
+  assert.equal(await file.text(), 'hello from a student');
+
+  // Non-participants cannot fetch the attachment.
+  const denied = await fetch(BASE + reply.attachments[0].url.replace(/^\/api/, ''), {
+    headers: { authorization: `Bearer ${teacherToken}` },
+  });
+  assert.equal(denied.status, 404);
+});
+
+test('student can view their own attendance history but not another student’s', async () => {
+  const own = await api('GET', `/attendance/student/${students[0].id}`, { token: studentToken, expect: 200 });
+  assert.ok(Array.isArray(own.data.history));
+  assert.ok(own.data.history.length >= 1, 'history contains recorded attendance');
+  assert.ok(Array.isArray(own.data.counts));
+  await api('GET', `/attendance/student/${students[1].id}`, { token: studentToken, expect: 403 });
+});

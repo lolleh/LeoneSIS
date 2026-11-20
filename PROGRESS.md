@@ -158,6 +158,25 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   Verified login to all nine schools (9/9) and rejection of the old username
 - ✅ README sample-school list and shared demo credentials updated
 
+## Phase 10 — Messaging, attendance and header fixes (implemented & E2E-tested)
+- ✅ "Sign out" is now a permanent button in the app header — no need to open
+  the profile menu first
+- ✅ Fixed the student "My Attendance" nav item (it previously had no route and
+  bounced back to the login page): new protected `/my-attendance` page with
+  present/absent/late summary and a full attendance-history table, using
+  `GET /api/attendance/student/:id`
+- ✅ Message attachments: new `message_attachments` table (migration 005),
+  tenant-scoped `messages/` upload directory, up to 5 files of 10 MB per reply,
+  participant-only download endpoint, attachment metadata in thread responses,
+  and 📎 indicators in the conversation list. Empty text is allowed if a file
+  is attached. Students can reply in both individual and group threads.
+- ✅ Seed data now includes an individual teacher→student conversation and a
+  class-wide group message in every school, so students have threads to reply to
+- ✅ Removed the "starter catalogue / confirm against MoE" disclaimer from the
+  Subjects & Structure page
+- ✅ E2E suite expanded from 24 → 26 tests (attachment reply + download and
+  participant isolation, student own-attendance history + cross-student denial)
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication

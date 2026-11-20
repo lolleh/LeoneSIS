@@ -9,14 +9,35 @@
  * Designed so SMS/email/WhatsApp integrations can hook into notify().
  */
 import { Router } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import multer from 'multer';
 import { z } from 'zod';
 import { authenticate, requireRole, type AuthedRequest } from '../middleware/auth.js';
 import { ah, bad, notFound, forbidden, parseBody, parseIntParam } from '../utils/http.js';
 import { deliverExternal } from '../utils/notify.js';
 import { withTenantTx } from '../db/tenant.js';
+import { config } from '../config.js';
 
 const router = Router();
 router.use(authenticate);
+
+/** Message attachments are stored per tenant, with only the bare name in the DB. */
+const attachmentUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, _file, cb) => {
+      const auth = (req as AuthedRequest).auth;
+      const dir = path.join(config.uploads.dir, auth.schoolCode, 'messages');
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase().slice(0, 8);
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 5 },
+});
 
 /**
  * Record an in-app notification and attempt email/SMS delivery via the
@@ -157,7 +178,10 @@ router.get('/conversations', ah(async (req, res) => {
   const auth = (req as AuthedRequest).auth;
   const { rows } = await auth.q(
     `SELECT c.id, c.subject, c.created_at, c.updated_at,
-       (SELECT m.body FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+       (SELECT CASE WHEN COALESCE(m.body,'') = '' THEN '[Attachment]'
+               WHEN EXISTS (SELECT 1 FROM message_attachments a WHERE a.message_id = m.id)
+               THEN m.body || ' 📎' ELSE m.body END
+   FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
        (SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_at,
        (SELECT u.full_name FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_sender,
        (SELECT COUNT(*)::int FROM messages m WHERE m.conversation_id = c.id AND m.sender_id <> $1 AND (cp.last_read_at IS NULL OR m.created_at > cp.last_read_at)) AS unread,
@@ -181,7 +205,11 @@ router.get('/conversations/:id', ah(async (req, res) => {
   );
   if (!p[0]) throw forbidden('Not a participant');
   const { rows } = await auth.q(
-    `SELECT m.id, m.body, m.created_at, u.id AS sender_id, u.full_name AS sender_name, u.role AS sender_role
+    `SELECT m.id, m.body, m.created_at, u.id AS sender_id, u.full_name AS sender_name, u.role AS sender_role,
+       (SELECT COALESCE(json_agg(json_build_object(
+          'id', a.id, 'fileName', a.file_name, 'fileSize', a.file_size,
+          'url', concat('/api/comms/attachments/', a.id, '/file'))), '[]')
+        FROM message_attachments a WHERE a.message_id = m.id) AS attachments
      FROM messages m JOIN users u ON u.id = m.sender_id
      WHERE m.conversation_id = $1 ORDER BY m.created_at`,
     [req.params.id],
@@ -193,25 +221,59 @@ router.get('/conversations/:id', ah(async (req, res) => {
   res.json({ messages: rows });
 }));
 
-// ── Reply ─────────────────────────────────────────────────────────────────
-router.post('/conversations/:id/messages', ah(async (req, res) => {
+// ── Reply (text and/or file attachments) ──────────────────────────────────
+// Multer ignores non-multipart requests, so existing JSON clients still work.
+router.post('/conversations/:id/messages', attachmentUpload.array('attachments', 5), ah(async (req, res) => {
   const auth = (req as AuthedRequest).auth;
-  const body = parseBody(z.object({ message: z.string().min(1).max(4000) }), req.body);
+  const body = parseBody(z.object({ message: z.string().max(4000).optional() }), req.body ?? {});
+  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+  const text = (body.message ?? '').trim();
+  if (!text && files.length === 0) throw bad('Enter a message or attach a file');
+
   const { rows: p } = await auth.q(
     `SELECT 1 FROM conversation_participants WHERE conversation_id = $1 AND user_id = $2`,
     [req.params.id, auth.userId],
   );
   if (!p[0]) throw forbidden('Not a participant');
+
   await withTenantTx(auth.dbName, async (client) => {
-    await client.query(`INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1,$2,$3)`, [req.params.id, auth.userId, body.message]);
+    const m = await client.query(
+      `INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1,$2,$3) RETURNING id`,
+      [req.params.id, auth.userId, text],
+    );
+    const messageId = m.rows[0].id;
+    for (const file of files) {
+      await client.query(
+        `INSERT INTO message_attachments (message_id, file_name, file_path, mime_type, file_size)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [messageId, file.originalname.slice(0, 255), file.filename, file.mimetype, file.size],
+      );
+    }
     await client.query(`UPDATE conversations SET updated_at = now() WHERE id = $1`, [req.params.id]);
     const { rows: others } = await client.query(
       `SELECT user_id FROM conversation_participants WHERE conversation_id = $1 AND user_id <> $2`,
       [req.params.id, auth.userId],
     );
-    for (const o of others) await notify(client, o.user_id, 'message', 'New message', `${auth.user.full_name} replied`, '/messages', auth.dbName);
+    const summary = text || `Sent ${files.length} attachment${files.length > 1 ? 's' : ''}`;
+    for (const o of others) await notify(client, o.user_id, 'message', 'New message', `${auth.user.full_name}: ${summary.slice(0, 140)}`, '/messages', auth.dbName);
   });
   res.status(201).json({ ok: true });
+}));
+
+/** Download an attachment — only participants of the owning conversation may fetch it. */
+router.get('/attachments/:id/file', ah(async (req, res) => {
+  const auth = (req as AuthedRequest).auth;
+  const att = (await auth.q(
+    `SELECT a.file_name, a.file_path FROM message_attachments a
+     JOIN messages m ON m.id = a.message_id
+     JOIN conversation_participants cp ON cp.conversation_id = m.conversation_id
+     WHERE a.id = $1 AND cp.user_id = $2`,
+    [req.params.id, auth.userId],
+  )).rows[0];
+  if (!att) throw notFound('Attachment not found');
+  const abs = path.join(config.uploads.dir, auth.schoolCode, 'messages', path.basename(att.file_path));
+  if (!fs.existsSync(abs)) throw notFound('Attachment file is missing');
+  res.download(abs, att.file_name);
 }));
 
 // ── Announcements ─────────────────────────────────────────────────────────

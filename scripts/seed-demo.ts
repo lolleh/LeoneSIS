@@ -247,6 +247,7 @@ async function seedSchool(spec: SchoolSpec) {
 
   // Students spread across the school's sections, with portal accounts and rooms.
   const studentIds: string[] = [];
+  const studentUserIds: string[] = [];
   for (const [i, [first, last, gender]] of STUDENTS.entries()) {
     const level: Level = spec.levels.includes('primary')
       ? (i < 2 ? 'primary' : i < 4 ? 'jss' : 'sss')
@@ -280,6 +281,7 @@ async function seedSchool(spec: SchoolSpec) {
     );
     const studentId = st.rows[0].id as string;
     studentIds.push(studentId);
+    studentUserIds.push(u.rows[0].id as string);
     await q(
       `INSERT INTO guardian_students (guardian_id, student_id, relationship) VALUES ($1,$2,$3)`,
       [guardianIds[i < 3 ? 0 : 1], studentId, i < 3 ? 'mother' : 'father'],
@@ -304,6 +306,33 @@ async function seedSchool(spec: SchoolSpec) {
       }
     }
   }
+
+  // Conversations: one individual thread with the first student and one
+  // class-wide thread, so students have messages they can reply to.
+  const startConversation = async (subject: string, body: string, recipients: string[]) => {
+    const c = await q(`INSERT INTO conversations (subject, created_by) VALUES ($1,$2) RETURNING id`, [subject, teacherIds[0]]);
+    const cid = c.rows[0].id as string;
+    for (const uid of [...new Set([teacherIds[0], ...recipients])]) {
+      await q(`INSERT INTO conversation_participants (conversation_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [cid, uid]);
+    }
+    await q(`INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1,$2,$3)`, [cid, teacherIds[0], body]);
+    for (const uid of recipients) {
+      await q(
+        `INSERT INTO notifications (user_id, type, title, body, link) VALUES ($1,'message',$2,$3,'/messages')`,
+        [uid, subject, body.slice(0, 160)],
+      );
+    }
+  };
+  await startConversation(
+    'Welcome to NextSIS',
+    'Hello! Welcome to the new term. Reply here if you have any questions about your classes or assignments.',
+    studentUserIds.slice(0, 1),
+  );
+  await startConversation(
+    'Class notice',
+    'Reminder: please bring your notebook and pen to every lesson. You can reply to this group message with any questions.',
+    studentUserIds,
+  );
 
   // Today's attendance for the first JSS class (or first class).
   const mainClass = classes.get(spec.levels.includes('jss') ? 'JSS 1' : classRows[0].name)!;

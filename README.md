@@ -58,7 +58,7 @@ NPSE/BECE/WASSCE exam types, national districts/regions, and WAEC-style grading.
 - **Attendance** — per-session roster marking, duplicate-safe upserts, automatic absence notifications to parents, per-class reports
 - **Examinations** — weighted assessment definitions, draft → submit → approve → publish workflow, report cards with class ranking, editable WAEC-style grade boundaries
 - **Library** — PDF upload (max 30 MB), in-browser PDF.js reader, download permissions, tenant-scoped file storage
-- **Messaging** — teacher↔parent conversations, whole-class broadcast to parents/students, announcements, in-app notifications
+- **Messaging** — teacher↔parent/student conversations, whole-class broadcast to parents/students, replies from any participant (including students) with up to 5 file attachments (10 MB each), participant-only downloads, announcements, in-app notifications
 - **Fees** — fee structures (school-wide or per class), term invoice generation, payment recording (cash / Orange Money / Afrimoney / bank / cheque), collection summary, parent & student fee visibility
 - **Homework** — teachers post assignments to their assigned classes with due dates; students and parents see their own; students with portal accounts are notified
 - **School calendar** — holidays, exams, meetings and deadlines with a year-grouped view; admins curate
@@ -66,6 +66,7 @@ NPSE/BECE/WASSCE exam types, national districts/regions, and WAEC-style grading.
 - **Branding** — school logo upload shown on the login page and sidebar (publicly fetchable by school code)
 - **Subscriptions** — platform admins manage trial/active/expired lifecycles per school; expiry blocks access instantly
 - **Dashboards** — role-specific (admin charts, teacher to-dos, student summary, parent per-child cards)
+- **Student self-service** — "My Attendance" page with a personal summary and full history; Sign out is always visible in the header
 - **Timetable** — weekly grid with teacher double-booking prevention
 - **Settings** — school branding (colours, logo), Sierra Leone regional defaults, feature toggles
 

@@ -206,11 +206,6 @@ export default function SubjectsPage() {
                 );
               })}
             </div>
-            <p className="mt-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-[11px] text-amber-800">
-              This is a starter catalogue based on the national curriculum and WAEC examination subjects.
-              Confirm the exact list against your school's current Ministry of Education requirements;
-              you can add or remove subjects under Academics → Subjects at any time.
-            </p>
           </div>
         )}
       </Card>
