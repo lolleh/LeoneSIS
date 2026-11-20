@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Loading, Modal, Select, StatCard, Table, Toast } from '../components/ui';
-import { Building2, GraduationCap, Users, LogOut, Plus } from 'lucide-react';
+import { Building2, GraduationCap, Users, LogOut, Plus, Search } from 'lucide-react';
 
 /** Platform super-admin console: register schools, monitor, suspend/reactivate. */
 export default function PlatformPage() {
@@ -9,6 +9,7 @@ export default function PlatformPage() {
   const [schools, setSchools] = useState<any[] | null>(null);
   const [showRegister, setShowRegister] = useState(false);
   const [subFor, setSubFor] = useState<any | null>(null);
+  const [detailFor, setDetailFor] = useState<any | null>(null);
   const [toast, setToast] = useState<{ msg: string; tone: 'green' | 'red' } | null>(null);
 
   const load = async () => {
@@ -74,7 +75,13 @@ export default function PlatformPage() {
                   {schools.map((s) => (
                     <tr key={s.id}>
                       <td className="px-5 py-3 font-mono text-xs font-bold text-blue-700">{s.code}</td>
-                      <td className="px-5 py-3 font-semibold text-slate-800">{s.name}</td>
+                      <td className="px-5 py-3">
+                        <button
+                          className="font-semibold text-blue-700 hover:underline"
+                          onClick={() => setDetailFor(s)}
+                          title="View details and enrolled students"
+                        >{s.name}</button>
+                      </td>
                       <td className="px-5 py-3 text-xs capitalize text-slate-600">{s.school_type.replace('_', ' ')}</td>
                       <td className="px-5 py-3 text-xs uppercase text-slate-600">{s.education_level}</td>
                       <td className="px-5 py-3 text-xs text-slate-600">{s.district ?? '—'}</td>
@@ -103,6 +110,13 @@ export default function PlatformPage() {
 
       {showRegister && <RegisterSchoolModal onClose={() => setShowRegister(false)} onDone={(msg) => { setShowRegister(false); setToast({ msg, tone: 'green' }); load(); }} />}
       {subFor && <SubscriptionModal school={subFor} onClose={() => setSubFor(null)} onDone={(msg) => { setSubFor(null); setToast({ msg, tone: 'green' }); load(); }} />}
+      {detailFor && (
+        <SchoolDetailModal
+          school={detailFor}
+          onClose={() => setDetailFor(null)}
+          onDone={(msg) => { setDetailFor(null); setToast({ msg, tone: 'green' }); load(); }}
+        />
+      )}
       {toast && <Toast message={toast.msg} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   );
@@ -271,6 +285,143 @@ function SubscriptionModal({ school, onClose, onDone }: { school: any; onClose: 
           <Button type="submit" loading={busy}>Save subscription</Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** Click a school in the list to edit it or browse every enrolled student. */
+function SchoolDetailModal({
+  school, onClose, onDone,
+}: { school: any; onClose: () => void; onDone: (msg: string) => void }) {
+  const [tab, setTab] = useState<'details' | 'students'>('details');
+  const [detail, setDetail] = useState<any>(null);
+  const [students, setStudents] = useState<any[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [f, setF] = useState<any>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: string, v: any) => setF((s: any) => ({ ...s, [k]: v }));
+
+  useEffect(() => {
+    api<any>('GET', `/platform/schools/${school.code}`).then((d) => {
+      setDetail(d);
+      setF({
+        name: d.school.name ?? '', registrationNo: d.school.registration_no ?? '',
+        schoolType: d.school.school_type ?? 'private', educationLevel: d.school.education_level ?? 'combined',
+        address: d.school.address ?? '', chiefdom: d.school.chiefdom ?? '', district: d.school.district ?? '',
+        region: d.school.region ?? 'western_area', phone: d.school.phone ?? '', email: d.school.email ?? '',
+        headteacherName: d.school.headteacher_name ?? '', primaryColor: d.school.primary_color ?? '#1d4ed8',
+        secondaryColor: d.school.secondary_color ?? '#0ea5e9', notes: d.school.notes ?? '',
+      });
+    }).catch((e: any) => setError(e.message));
+  }, [school.code]);
+
+  useEffect(() => {
+    if (tab !== 'students') return;
+    setStudents(null);
+    api<{ students: any[] }>('GET', `/platform/schools/${school.code}/students?q=${encodeURIComponent(query)}`)
+      .then((d) => setStudents(d.students)).catch((e: any) => setError(e.message));
+  }, [tab, school.code, query]);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      await api('PATCH', `/platform/schools/${school.code}`, {
+        ...f,
+        registrationNo: f.registrationNo || null, address: f.address || null,
+        chiefdom: f.chiefdom || null, district: f.district || null, phone: f.phone || null,
+        email: f.email || null, headteacherName: f.headteacherName || null, notes: f.notes || null,
+      });
+      onDone(`Details saved for ${school.name}.`);
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal title={`${school.name} (${school.code})`} onClose={onClose} wide>
+      <div className="mb-4 flex gap-1 rounded-xl bg-slate-100 p-1">
+        {(['details', 'students'] as const).map((t) => (
+          <button key={t} type="button" onClick={() => setTab(t)}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold capitalize ${tab === t ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {error && <div className="mb-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">{error}</div>}
+
+      {tab === 'details' ? (
+        !detail ? <Loading /> : (
+          <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2 flex flex-wrap gap-2 text-xs text-slate-500">
+              <Badge tone="blue">{f.schoolType.replace('_', ' ')}</Badge>
+              <Badge tone="slate">{f.educationLevel}</Badge>
+              <span>Database: <span className="font-mono">{detail.school.db_name}</span></span>
+              {detail.stats && <span>· {detail.stats.students ?? 0} students · {detail.stats.teachers ?? 0} teachers</span>}
+            </div>
+            <Field label="School name" required><Input value={f.name} onChange={(e) => set('name', e.target.value)} required /></Field>
+            <Field label="Registration number"><Input value={f.registrationNo} onChange={(e) => set('registrationNo', e.target.value)} /></Field>
+            <Field label="School type">
+              <Select value={f.schoolType} onChange={(e) => set('schoolType', e.target.value)}>
+                <option value="government">Government</option><option value="government_assisted">Government-Assisted</option>
+                <option value="private">Private</option><option value="mission">Mission</option><option value="community">Community</option>
+              </Select>
+            </Field>
+            <Field label="Education level">
+              <Select value={f.educationLevel} onChange={(e) => set('educationLevel', e.target.value)}>
+                <option value="pre_primary">Pre-primary</option><option value="primary">Primary</option>
+                <option value="jss">Junior Secondary (JSS)</option><option value="sss">Senior Secondary (SSS)</option>
+                <option value="jss_sss">JSS + SSS (no Primary)</option><option value="combined">Combined (Primary + JSS + SSS)</option>
+              </Select>
+            </Field>
+            <Field label="Region / Province">
+              <Select value={f.region} onChange={(e) => set('region', e.target.value)}>
+                <option value="western_area">Western Area</option><option value="northern">Northern Province</option>
+                <option value="southern">Southern Province</option><option value="eastern">Eastern Province</option>
+              </Select>
+            </Field>
+            <Field label="District"><Input value={f.district} onChange={(e) => set('district', e.target.value)} /></Field>
+            <Field label="Chiefdom"><Input value={f.chiefdom} onChange={(e) => set('chiefdom', e.target.value)} /></Field>
+            <Field label="Address"><Input value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
+            <Field label="Phone"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+            <Field label="Official email"><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+            <Field label="Headteacher name"><Input value={f.headteacherName} onChange={(e) => set('headteacherName', e.target.value)} /></Field>
+            <Field label="Primary colour"><Input type="color" value={f.primaryColor} onChange={(e) => set('primaryColor', e.target.value)} className="h-10 p-1" /></Field>
+            <Field label="Secondary colour"><Input type="color" value={f.secondaryColor} onChange={(e) => set('secondaryColor', e.target.value)} className="h-10 p-1" /></Field>
+            <Field label="Notes" hint="Internal platform notes"><Input value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+            <div className="sm:col-span-2 flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
+              <Button type="submit" loading={busy}>Save changes</Button>
+            </div>
+          </form>
+        )
+      ) : (
+        <div>
+          <div className="relative mb-3 max-w-sm">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or admission №…" className="pl-9" />
+          </div>
+          {!students ? <Loading /> : students.length === 0 ? (
+            <EmptyState icon={<GraduationCap size={20} />} title="No students found" subtitle="Enrol students from the school's admin account." />
+          ) : (
+            <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
+              <Table head={['Admission №', 'Name', 'Gender', 'Class / Stream / Room', 'Status', 'Portal']}>
+                {students.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-2.5 font-mono text-xs text-slate-500">{s.admission_no}</td>
+                    <td className="px-4 py-2.5 text-xs font-semibold text-slate-800">{s.first_name} {s.last_name}</td>
+                    <td className="px-4 py-2.5 text-xs capitalize text-slate-600">{s.gender ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-600">
+                      {[s.class_name, s.stream_name, s.room_name].filter(Boolean).join(' · ') || '—'}
+                    </td>
+                    <td className="px-4 py-2.5"><Badge tone={s.status === 'active' ? 'green' : 'slate'}>{s.status}</Badge></td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500">{s.portal_username ?? '—'}</td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

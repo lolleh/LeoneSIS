@@ -175,6 +175,77 @@ router.get('/schools/:code', ah(async (req, res) => {
   res.json({ school, stats });
 }));
 
+// ── Edit a school's details ─────────────────────────────────────────────────
+router.patch('/schools/:code', ah(async (req, res) => {
+  const body = parseBody(z.object({
+    name: z.string().min(3).max(120).optional(),
+    registrationNo: z.string().max(60).nullable().optional(),
+    schoolType: z.enum(['government', 'government_assisted', 'private', 'mission', 'community']).optional(),
+    educationLevel: z.enum(['pre_primary', 'primary', 'jss', 'sss', 'jss_sss', 'combined']).optional(),
+    address: z.string().max(240).nullable().optional(),
+    chiefdom: z.string().max(120).nullable().optional(),
+    district: z.string().max(120).nullable().optional(),
+    region: z.enum(['western_area', 'northern', 'southern', 'eastern']).nullable().optional(),
+    phone: z.string().max(30).nullable().optional(),
+    email: z.string().email().nullable().optional(),
+    headteacherName: z.string().max(120).nullable().optional(),
+    primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    notes: z.string().max(500).nullable().optional(),
+  }), req.body);
+  const { rows: existing } = await cq(`SELECT * FROM schools WHERE code = $1`, [req.params.code]);
+  if (!existing[0]) throw notFound('School not found');
+
+  const fields: Record<string, string> = {
+    name: 'name', registrationNo: 'registration_no', schoolType: 'school_type',
+    educationLevel: 'education_level', address: 'address', chiefdom: 'chiefdom',
+    district: 'district', region: 'region', phone: 'phone', email: 'email',
+    headteacherName: 'headteacher_name', primaryColor: 'primary_color',
+    secondaryColor: 'secondary_color', notes: 'notes',
+  };
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  for (const [key, column] of Object.entries(fields)) {
+    if (body[key as keyof typeof body] !== undefined) {
+      values.push(body[key as keyof typeof body] ?? null);
+      sets.push(`${column} = $${values.length}`);
+    }
+  }
+  if (!sets.length) throw new Error('No fields to update');
+  values.push(existing[0].id);
+  const { rows } = await cq(
+    `UPDATE schools SET ${sets.join(', ')}, updated_at = now() WHERE id = $${values.length} RETURNING *`,
+    values,
+  );
+  await platformAudit('school_updated', null, 'school', req.params.code, { fields: sets }, req.ip);
+  res.json({ school: rows[0] });
+}));
+
+// ── All students enrolled in one school (read from its tenant database) ────
+router.get('/schools/:code/students', ah(async (req, res) => {
+  const { rows: schoolRows } = await cq(`SELECT db_name FROM schools WHERE code = $1`, [req.params.code]);
+  const school = schoolRows[0];
+  if (!school) throw notFound('School not found');
+  const q = String(req.query.q ?? '').trim();
+  const limit = Math.min(Number(req.query.limit ?? 500) || 500, 1000);
+  const { rows } = await tenantQuery(school.db_name,
+    `SELECT s.id, s.admission_no, s.first_name, s.middle_name, s.last_name, s.gender,
+            s.date_of_birth, s.status, s.admission_date, s.phone,
+            c.name AS class_name, c.level AS class_level, st.name AS stream_name, rm.name AS room_name,
+            u.username AS portal_username
+     FROM students s
+     LEFT JOIN classes c ON c.id = s.class_id
+     LEFT JOIN streams st ON st.id = s.stream_id
+     LEFT JOIN rooms rm ON rm.id = s.room_id
+     LEFT JOIN users u ON u.id = s.user_id
+     WHERE ($1 = '' OR s.first_name ILIKE '%' || $1 || '%' OR s.last_name ILIKE '%' || $1 || '%'
+            OR s.admission_no ILIKE '%' || $1 || '%')
+     ORDER BY c.seq, s.last_name, s.first_name LIMIT $2`,
+    [q, limit],
+  );
+  res.json({ students: rows });
+}));
+
 // ── Lifecycle: suspend / reactivate / deactivate ───────────────────────────
 router.patch('/schools/:code/status', ah(async (req, res) => {
   const body = parseBody(z.object({ status: z.enum(['active', 'suspended', 'inactive']), notes: z.string().max(500).optional() }), req.body);
@@ -260,6 +331,26 @@ export async function ensureBootstrapPlatformAdmin(): Promise<void> {
     [username, 'admin@platform.sl', hash, 'Platform Administrator'],
   );
   console.log(`[platform] bootstrap admin created — username: platform_admin password: ${password}`);
+}
+
+/** Vamba Lolleh is a platform administrator as well as a school admin. */
+export async function ensureVambaPlatformAdmin(): Promise<void> {
+  const hash = await bcrypt.hash('password', config.auth.bcryptRounds);
+  const { rows } = await cq(`SELECT id FROM platform_users WHERE username = $1`, ['vlolleh']);
+  if (rows.length) {
+    await cq(
+      `UPDATE platform_users SET password_hash = $1, full_name = $2, role = 'super_admin', status = 'active', updated_at = now()
+       WHERE id = $3`,
+      [hash, 'Vamba Lolleh', rows[0].id],
+    );
+    return;
+  }
+  await cq(
+    `INSERT INTO platform_users (username, email, password_hash, full_name, role, status)
+     VALUES ($1,$2,$3,$4,'super_admin','active')`,
+    ['vlolleh', 'vlolleh@nextsis.sl', hash, 'Vamba Lolleh'],
+  );
+  console.log('[platform] platform admin ready — username: vlolleh password: password');
 }
 
 export default router;

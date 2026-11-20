@@ -4,7 +4,7 @@
 import { initCentral, central } from './db/central.js';
 import { createApp } from './app.js';
 import { config } from './config.js';
-import { ensureBootstrapPlatformAdmin } from './modules/platform.routes.js';
+import { ensureBootstrapPlatformAdmin, ensureVambaPlatformAdmin } from './modules/platform.routes.js';
 import { closeAllTenants } from './db/tenant.js';
 import fs from 'node:fs';
 
@@ -12,6 +12,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(config.uploads.dir, { recursive: true });
   await initCentral();
   await ensureBootstrapPlatformAdmin();
+  await ensureVambaPlatformAdmin();
 
   const app = createApp();
   const server = app.listen(config.port, () => {

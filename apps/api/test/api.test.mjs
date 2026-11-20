@@ -677,3 +677,31 @@ test('student can view their own attendance history but not another student’s'
   assert.ok(Array.isArray(own.data.counts));
   await api('GET', `/attendance/student/${students[1].id}`, { token: studentToken, expect: 403 });
 });
+
+test('Vamba Lolleh can sign in to the platform console', async () => {
+  const { data } = await api('POST', '/platform/login', {
+    body: { username: 'vlolleh', password: 'password' }, expect: 200,
+  });
+  assert.ok(data.accessToken);
+  assert.equal(data.user.username, 'vlolleh');
+  assert.equal(data.user.fullName, 'Vamba Lolleh');
+  assert.equal(data.user.role, 'super_admin');
+});
+
+test('platform admin can edit school details and list every enrolled student', async () => {
+  const code = process.env.TEST_SCHOOL_CODE;
+  const patched = await api('PATCH', `/platform/schools/${code}`, {
+    token: platformToken, expect: 200,
+    body: { district: 'Western Area Urban', headteacherName: 'Dr. Test Head', notes: 'E2E updated' },
+  });
+  assert.equal(patched.data.school.district, 'Western Area Urban');
+  assert.equal(patched.data.school.headteacher_name, 'Dr. Test Head');
+
+  const { data: detail } = await api('GET', `/platform/schools/${code}`, { token: platformToken, expect: 200 });
+  assert.equal(detail.school.notes, 'E2E updated');
+
+  const { data: roster } = await api('GET', `/platform/schools/${code}/students`, { token: platformToken, expect: 200 });
+  assert.ok(roster.students.length >= 2, 'all enrolled students are listed');
+  assert.ok(roster.students.some((s) => s.class_name), 'class information included');
+  assert.ok(roster.students.every((s) => s.admission_no && s.first_name));
+});

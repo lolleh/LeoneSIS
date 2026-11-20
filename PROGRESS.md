@@ -177,6 +177,22 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
 - ✅ E2E suite expanded from 24 → 26 tests (attachment reply + download and
   participant isolation, student own-attendance history + cross-student denial)
 
+## Phase 11 — Platform admin access and school management (implemented & E2E-tested)
+- ✅ `vlolleh` / `password` (Vamba Lolleh) is bootstrapped as a **platform
+  administrator** at API startup, so the credentials work on both the school
+  login and `/platform-login`
+- ✅ `PATCH /api/platform/schools/:code` lets platform admins edit school details
+  (name, registration number, type, education level, region/district/chiefdom,
+  address, phone, email, headteacher, branding colours, notes)
+- ✅ `GET /api/platform/schools/:code/students` lists every student enrolled in
+  a school, read live from that school's tenant database, with class/stream/room,
+  status and portal username, plus name/admission search
+- ✅ Platform console: school names are now clickable, opening a detail modal
+  with **Details** (editable form) and **Students** tabs
+- ✅ SSS sample students spread across Art / Commerce / Science streams
+- ✅ E2E suite expanded from 26 → 28 tests (platform login for vlolleh, school
+  edit + cross-database student listing)
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication

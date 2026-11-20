@@ -265,8 +265,9 @@ async function seedSchool(spec: SchoolSpec) {
     let streamId: string | null = null;
     if (level === 'sss') {
       const streams = (await q(`SELECT id, name FROM streams WHERE class_id = $1 ORDER BY name`, [cls.id])).rows;
-      const named = streams.find((s: any) => ['Science', 'Commerce', 'Art'].includes(s.name)) ?? streams[0];
-      streamId = named?.id ?? null;
+      const named = streams.filter((s: any) => ['Science', 'Commerce', 'Art'].includes(s.name));
+      const chosen = named.length ? named[i % named.length] : streams[0];
+      streamId = chosen?.id ?? null;
     }
     const room = (await q(
       `SELECT id FROM rooms WHERE class_id = $1 AND stream_id IS NOT DISTINCT FROM $2 ORDER BY name LIMIT 1`,
