@@ -208,6 +208,14 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   school-admin password resets verified by logging in with the new credentials
   and rejecting the old one)
 
+## Documentation
+- ✅ README rewritten: corrected stale counts (25 pages, 26 routes, 29 tests,
+  nine sample schools), added a screenshot gallery (`docs/screenshots`), an
+  end-user role guide, a developer/API endpoint reference, seed-command and
+  credential tables, and an honest Known limitations section
+- ✅ Production notes updated (60 MB proxy body limit for multi-file attachments,
+  uploads volume now includes certificates and message files)
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication
