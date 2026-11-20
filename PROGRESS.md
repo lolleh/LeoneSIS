@@ -242,6 +242,17 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   applied via computed styles and captured desktop/mobile screenshots
 - ✅ README login screenshot recaptured
 
+## Login page — light canvas
+- ✅ Removed the white plaque behind the logo; the full LeoneSIS wordmark now
+  sits directly on a light mint/white canvas where its navy/green artwork is
+  naturally legible
+- ✅ Recoloured the login palette for the light canvas: pastel mint / lavender /
+  mango aurora glows, light grid, deep mint→purple→mango gradient on the payoff
+  line, dark slate headline, white frosted form card with slate inputs
+- ✅ All entrance/float/shimmer animations retained and verified via computed
+  styles; mobile header uses the emblem unframed
+- ✅ README login screenshot recaptured again
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication

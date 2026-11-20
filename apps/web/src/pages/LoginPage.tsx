@@ -8,10 +8,10 @@ import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, Globe } from 'lucide-rea
 interface SchoolOption { code: string; name: string; logo_path: string | null; primary_color: string; education_level: string; district: string }
 
 /**
- * LeoneSIS sign-in — "midnight aurora" theme.
- * Cohesive dark canvas with slow-drifting colour glows, a frosted glass
- * form card, and school-branded accents (the selected school's colour tints
- * the CTA and its logo appears in the card header).
+ * LeoneSIS sign-in — "soft aurora" theme.
+ * A light mint/lavender canvas lets the dark navy-and-green LeoneSIS wordmark
+ * display clearly without a backing panel. Slow-drifting pastel glows, a
+ * frosted white form card and school-branded accents complete the look.
  */
 export default function LoginPage() {
   const [schools, setSchools] = useState<SchoolOption[]>([]);
@@ -74,41 +74,43 @@ export default function LoginPage() {
   const accent = selected?.primary_color ?? '#2de0a7';
   const accentText = selected ? '#ffffff' : '#052e22';
   const inputCls =
-    'w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-white placeholder:text-slate-500 transition outline-none focus:border-mint-400/60 focus:bg-white/[0.09] focus:ring-4 focus:ring-mint-500/15';
-  const labelCls = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400';
+    'w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 transition outline-none focus:border-mint-500 focus:bg-white focus:ring-4 focus:ring-mint-500/10';
+  const labelCls = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#05070f] text-white lg:flex-row">
-      {/* ── Aurora background ──────────────────────────────────────────── */}
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f4faf7] text-slate-900 lg:flex-row">
+      {/* ── Pastel aurora background ───────────────────────────────────── */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="aurora-a absolute -left-48 -top-56 h-[40rem] w-[40rem] rounded-full bg-mint-500/30 blur-[130px]" />
-        <div className="aurora-b absolute -right-40 top-1/4 h-[32rem] w-[32rem] rounded-full bg-plum-500/24 blur-[120px]" />
-        <div className="aurora-c absolute -bottom-44 left-1/3 h-[24rem] w-[24rem] rounded-full bg-mango-500/16 blur-[120px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(3,5,12,0.5)_80%)]" />
+        <div className="aurora-a absolute -left-48 -top-56 h-[40rem] w-[40rem] rounded-full bg-mint-300/45 blur-[130px]" />
+        <div className="aurora-b absolute -right-40 top-1/4 h-[32rem] w-[32rem] rounded-full bg-plum-300/35 blur-[120px]" />
+        <div className="aurora-c absolute -bottom-44 left-1/3 h-[24rem] w-[24rem] rounded-full bg-mango-300/30 blur-[120px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(244,250,247,0.72)_85%)]" />
         <div
-          className="absolute inset-0 opacity-[0.035]"
-          style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.6) 1px, transparent 1px)', backgroundSize: '56px 56px' }}
+          className="absolute inset-0 opacity-[0.045]"
+          style={{ backgroundImage: 'linear-gradient(rgba(15,23,42,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(15,23,42,0.5) 1px, transparent 1px)', backgroundSize: '56px 56px' }}
         />
       </div>
 
       {/* ── Brand side ─────────────────────────────────────────────────── */}
       <div className="relative z-10 hidden flex-1 flex-col justify-between p-8 lg:flex lg:p-12 xl:p-14">
-        <header className="hidden lg:block ns-logo-reveal">
-          <div className="relative">
-            {/* Halo behind the plaque keeps the logo crisp against the aurora */}
-            <div className="ns-soft-pulse pointer-events-none absolute -inset-8 -z-10 rounded-[48px] bg-mint-400/20 blur-3xl" aria-hidden />
-            <div className="ns-logo-float rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-[0_28px_70px_-28px_rgba(45,224,167,0.45)] backdrop-blur-xl xl:p-7">
-              <img src="/leonesis-logo.png?v=3" alt="LeoneSIS — Every Student. Every School. One System." className="w-72 xl:w-80" />
-            </div>
+        <header className="ns-logo-reveal hidden lg:block">
+          <div className="relative inline-block">
+            {/* A whisper of mint behind the artwork adds depth without a panel */}
+            <div className="ns-soft-pulse pointer-events-none absolute -inset-10 -z-10 rounded-full bg-mint-300/25 blur-3xl" aria-hidden />
+            <img
+              src="/leonesis-logo.png?v=3"
+              alt="LeoneSIS — Every Student. Every School. One System."
+              className="ns-logo-float w-72 drop-shadow-[0_16px_28px_rgba(15,23,42,0.10)] xl:w-80"
+            />
           </div>
         </header>
 
         <div className="hidden max-w-2xl lg:block ns-enter-late">
-          <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
+          <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight text-slate-900 xl:text-5xl">
             One platform.
             <br />
             Every school.
-            <span className="mt-2 block bg-gradient-to-r from-mint-400 from-10% via-plum-400 via-72% to-mango-400 to-100% bg-clip-text text-2xl leading-snug text-transparent xl:text-3xl">
+            <span className="mt-2 block bg-gradient-to-r from-mint-600 from-10% via-plum-600 via-72% to-mango-700 to-100% bg-clip-text text-2xl leading-snug text-transparent xl:text-3xl">
               Smarter education management
             </span>
           </h1>
@@ -116,7 +118,7 @@ export default function LoginPage() {
 
         <footer className="hidden items-center gap-2 text-[11px] text-slate-500 lg:flex">
           <Globe size={12} /> Africa/Freetown (UTC+0) · SLE · English
-          <span className="mx-2 text-slate-700">|</span>
+          <span className="mx-2 text-slate-300">|</span>
           © {new Date().getFullYear()} LeoneSIS
         </footer>
       </div>
@@ -126,16 +128,14 @@ export default function LoginPage() {
         <div className="w-full max-w-[26rem]">
           {/* Compact brand for mobile */}
           <div className="ns-enter mb-6 flex items-center gap-3 lg:hidden">
-            <div className="rounded-xl bg-white/95 p-1.5 shadow-lg ring-1 ring-white/60">
-              <img src="/leonesis-icon.png?v=3" alt="" className="h-10 w-10" />
-            </div>
+            <img src="/leonesis-icon.png?v=3" alt="" className="h-11 w-11 drop-shadow-sm" />
             <div>
-              <div className="text-lg font-extrabold tracking-tight">LeoneSIS</div>
-              <div className="text-[10px] text-mint-300/90">Every Student. Every School. One System.</div>
+              <div className="text-lg font-extrabold tracking-tight text-slate-900">LeoneSIS</div>
+              <div className="text-[10px] text-mint-700">Every Student. Every School. One System.</div>
             </div>
           </div>
 
-          <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.045] p-7 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+          <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white bg-white/85 p-7 shadow-[0_28px_70px_-28px_rgba(15,23,42,0.22)] backdrop-blur-xl">
             {/* Mint 50 · Purple 30 · Mango 10 accent hairline */}
             <div
               className="ns-accent-bar absolute inset-x-0 top-0 h-[3px]"
@@ -144,14 +144,14 @@ export default function LoginPage() {
             />
             {/* Card header */}
             <div className="mb-6 flex items-center gap-3.5">
-              <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg" style={{ width: 52, height: 52 }}>
+              <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-2xl bg-mint-50 ring-1 ring-mint-100">
                 {selected?.logo_path
                   ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full object-contain p-1" />
                   : <img src="/leonesis-icon.png?v=3" alt="LeoneSIS" className="h-full w-full object-contain p-1.5" />}
               </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-bold tracking-tight">Welcome back</h2>
-                <p className="truncate text-xs text-slate-400">
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">Welcome back</h2>
+                <p className="truncate text-xs text-slate-500">
                   {selected ? `Sign in to ${selected.name}` : 'Select your school to continue'}
                 </p>
               </div>
@@ -160,12 +160,12 @@ export default function LoginPage() {
             <form onSubmit={submit} className="space-y-4">
               {/* School selector */}
               <div>
-                <label className={labelCls}>School <span className="text-red-400">*</span></label>
+                <label className={labelCls}>School <span className="text-red-500">*</span></label>
                 <div ref={dropRef} className="relative">
                   <button
                     type="button"
                     onClick={() => { setDropOpen((o) => !o); setQuery(''); }}
-                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-left text-sm transition hover:border-white/20 focus:border-mint-400/60 focus:outline-none focus:ring-4 focus:ring-mint-500/15"
+                    className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-left text-sm text-slate-900 transition hover:border-mint-300 focus:border-mint-500 focus:outline-none focus:ring-4 focus:ring-mint-500/10"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       {selected ? (
@@ -173,42 +173,42 @@ export default function LoginPage() {
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: selected.primary_color }}>
                             {selected.name.slice(0, 2).toUpperCase()}
                           </span>
-                          <span className="truncate font-medium text-white">{selected.name}</span>
-                          <span className="shrink-0 font-mono text-[10px] text-slate-500">{selected.code}</span>
+                          <span className="truncate font-medium text-slate-900">{selected.name}</span>
+                          <span className="shrink-0 font-mono text-[10px] text-slate-400">{selected.code}</span>
                         </>
-                      ) : <span className="text-slate-500">Choose your school…</span>}
+                      ) : <span className="text-slate-400">Choose your school…</span>}
                     </span>
                     <ChevronDown size={16} className={`shrink-0 text-slate-400 transition ${dropOpen ? 'rotate-180' : ''}`} />
                   </button>
 
                   {dropOpen && (
-                    <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border border-white/10 bg-slate-950/95 shadow-2xl backdrop-blur-xl">
-                      <div className="flex items-center gap-2 border-b border-white/10 px-3.5 py-2.5">
-                        <Search size={14} className="text-slate-500" />
+                    <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                      <div className="flex items-center gap-2 border-b border-slate-100 px-3.5 py-2.5">
+                        <Search size={14} className="text-slate-400" />
                         <input
                           autoFocus
                           value={query}
                           onChange={(e) => setQuery(e.target.value)}
                           placeholder="Search name or code…"
-                          className="w-full bg-transparent text-sm text-white placeholder:text-slate-600 outline-none"
+                          className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
                         />
                       </div>
                       <div className="max-h-60 overflow-y-auto py-1.5">
                         {filtered.length === 0 && (
-                          <div className="px-4 py-6 text-center text-xs text-slate-500">No schools found</div>
+                          <div className="px-4 py-6 text-center text-xs text-slate-400">No schools found</div>
                         )}
                         {filtered.map((s) => (
                           <button
                             key={s.code}
                             type="button"
                             onClick={() => { setSelected(s); setDropOpen(false); }}
-                            className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-white/[0.06] ${selected?.code === s.code ? 'bg-mint-500/18' : ''}`}
+                            className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-slate-50 ${selected?.code === s.code ? 'bg-mint-50' : ''}`}
                           >
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: s.primary_color }}>
                               {s.name.slice(0, 2).toUpperCase()}
                             </span>
                             <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium text-white">{s.name}</span>
+                              <span className="block truncate text-sm font-medium text-slate-900">{s.name}</span>
                               <span className="block text-[10px] text-slate-500">{s.district || s.education_level} · {s.code}</span>
                             </span>
                           </button>
@@ -221,7 +221,7 @@ export default function LoginPage() {
 
               {/* Identifier */}
               <div>
-                <label className={labelCls}>Username, email or student ID <span className="text-red-400">*</span></label>
+                <label className={labelCls}>Username, email or student ID <span className="text-red-500">*</span></label>
                 <input
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
@@ -234,7 +234,7 @@ export default function LoginPage() {
 
               {/* Password */}
               <div>
-                <label className={labelCls}>Password <span className="text-red-400">*</span></label>
+                <label className={labelCls}>Password <span className="text-red-500">*</span></label>
                 <div className="relative">
                   <input
                     type={showPw ? 'text' : 'password'}
@@ -248,7 +248,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-slate-300"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-700"
                     aria-label={showPw ? 'Hide password' : 'Show password'}
                   >
                     {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -258,22 +258,22 @@ export default function LoginPage() {
 
               {/* Remember + forgot */}
               <div className="flex items-center justify-between pt-0.5">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-400">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600">
                   <input
                     type="checkbox"
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="h-4 w-4 rounded border-white/20 bg-white/10 accent-mint-500"
+                    className="h-4 w-4 rounded border-slate-300 accent-mint-600"
                   />
                   Remember my school
                 </label>
-                <Link to="/forgot-password" className="text-xs font-semibold text-mint-300 transition hover:text-mint-100 hover:underline">
+                <Link to="/forgot-password" className="text-xs font-semibold text-mint-700 transition hover:text-mint-800 hover:underline">
                   Forgot password?
                 </Link>
               </div>
 
               {error && (
-                <div className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-300">
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
                   {error}
                 </div>
               )}
@@ -282,7 +282,7 @@ export default function LoginPage() {
                 type="submit"
                 loading={busy}
                 className="w-full py-3 text-[15px] font-bold tracking-wide"
-                style={{ backgroundColor: accent, color: accentText, boxShadow: `0 12px 32px -10px ${accent}80` }}
+                style={{ backgroundColor: accent, color: accentText, boxShadow: `0 12px 28px -12px ${accent}80` }}
               >
                 {busy ? 'Signing in…' : 'Sign in'}
               </Button>
@@ -292,12 +292,12 @@ export default function LoginPage() {
           {/* Under-card links */}
           <div className="ns-enter-delay mt-6 space-y-2.5 text-center text-xs">
             <p className="flex items-center justify-center gap-1.5 text-slate-500">
-              <ShieldCheck size={13} className="text-mint-400/80" />
+              <ShieldCheck size={13} className="text-mint-600" />
               School-scoped sessions · your data never leaves your school
             </p>
             <p className="text-slate-500">
               Platform administrator?{' '}
-              <Link to="/platform-login" className="font-semibold text-slate-300 transition hover:text-white hover:underline">
+              <Link to="/platform-login" className="font-semibold text-slate-700 transition hover:text-slate-900 hover:underline">
                 Sign in here
               </Link>
             </p>
