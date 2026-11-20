@@ -71,9 +71,10 @@ Senior Secondary (SSS 1–3).
   parents see their own
 - **School calendar** — holidays, exams, meetings and deadlines with a year-grouped view
 - **Analytics** — per-class ranking and per-subject performance over approved results
-- **Branding** — each school can have its own crest, shown in the login dropdown and
-  sign-in card whenever that school is selected; school colours throughout. Six
-  sample schools ship with crests in `scripts/school-logos/`.
+- **Branding** — each school can have its own crest, shown in the login dropdown
+  whenever that school is selected; upload one while registering a school or later
+  from Settings. Six sample schools ship with crests in `scripts/school-logos/`.
+  The LeoneSIS wordmark appears on both login pages with no backing panel.
 - **Subscriptions** — trial / active / expired lifecycles; expiry blocks access instantly
 - **Timetable** — weekly grid with teacher double-booking prevention
 - **Responsive** — layouts adapt from 320 px phones through tablets to wide desktops;
@@ -200,6 +201,7 @@ the same credentials work on both login pages.
 
 1. Sign in at `/platform-login` with `vlolleh` / `password`.
 2. Register a school — its database is created, migrated and seeded automatically.
+   Tick **School logo** in the form to upload a crest while registering.
 3. **Click a school name** to open its detail panel:
    - **Details** — edit name, type, education level, location, contact details,
      headteacher, branding colours and internal notes.
@@ -222,7 +224,7 @@ the same credentials work on both login pages.
 | `packages/shared` | Shared workspace placeholder |
 | `apps/api/src/db/migrations/{central,school}` | Plain SQL migrations tracked in `_migrations` |
 | `scripts/seed-demo.ts` | Seeds the nine sample schools and shared demo accounts |
-| `apps/api/test/api.test.mjs` | 29 end-to-end API tests |
+| `apps/api/test/api.test.mjs` | 30 end-to-end API tests |
 | `docs/screenshots` | Images used in this README |
 
 ### Architecture
@@ -314,6 +316,7 @@ platform-admin token.
 | POST | `/platform/login` | Platform login |
 | GET | `/platform/dashboard` | Cross-school totals |
 | GET, POST | `/platform/schools` | List / register schools |
+| POST | `/platform/schools/:code/logo` | Upload a school crest (multipart `logo`) |
 | GET, PATCH | `/platform/schools/:code` | School detail / edit details |
 | GET | `/platform/schools/:code/students` | All students in a school |
 | GET | `/platform/schools/:code/users` | All accounts in a school |
@@ -331,7 +334,7 @@ PLATFORM_PASS='<platform-admin-password>' npm test
 PLATFORM_PASS='<password>' node --test apps/api/test/api.test.mjs
 ```
 
-29 end-to-end tests cover provisioning, school-scoped authentication, RBAC, tenant
+30 end-to-end tests cover provisioning, school-scoped authentication, RBAC, tenant
 isolation, duplicate attendance protection, the exam approval workflow, parent/child
 isolation, messaging with attachments, library streaming, instant suspension cutoff,
 fees, homework, calendar, subscription expiry, public logo serving, the 6+3+3 structure

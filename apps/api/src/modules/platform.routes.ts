@@ -4,6 +4,9 @@
  * management, and the platform-level dashboard.
  */
 import { Router, type RequestHandler } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
@@ -13,7 +16,7 @@ import { registerSchool, seedDefaultSubjects } from '../db/provision.js';
 import { tenantQuery } from '../db/tenant.js';
 import { config } from '../config.js';
 import { authenticate } from '../middleware/auth.js';
-import { ah, notFound, parseBody, audit } from '../utils/http.js';
+import { ah, bad, notFound, parseBody, audit } from '../utils/http.js';
 
 export const PLATFORM_CODE = '__platform__';
 
@@ -38,6 +41,27 @@ export function signPlatformToken(userId: string, name: string): string {
 }
 
 const router = Router();
+
+/** School crest upload at registration time (platform admin only). */
+const schoolLogoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      const dir = path.join(config.uploads.dir, 'logos');
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => {
+      const code = String((req.params as { code?: string }).code ?? 'school').toUpperCase();
+      const ext = (path.extname(file.originalname) || '.png').toLowerCase().slice(0, 6);
+      cb(null, `${code}${ext}`);
+    },
+  }),
+  limits: { fileSize: config.uploads.maxImageBytes },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed'));
+  },
+});
 
 /**
  * Platform admins authenticate against the CENTRAL database, not a school
@@ -173,6 +197,17 @@ router.get('/schools/:code', ah(async (req, res) => {
     stats = s.rows[0];
   } catch { /* unreachable db */ }
   res.json({ school, stats });
+}));
+
+// ── School crest upload (used during registration) ─────────────────────────
+router.post('/schools/:code/logo', schoolLogoUpload.single('logo'), ah(async (req, res) => {
+  if (!req.file) throw bad('Attach an image file named "logo"');
+  const { rows } = await cq(`SELECT id FROM schools WHERE code = $1`, [req.params.code]);
+  if (!rows.length) throw notFound('School not found');
+  const logoPath = `logos/${req.file.filename}`;
+  await cq(`UPDATE schools SET logo_path = $1, updated_at = now() WHERE id = $2`, [logoPath, rows[0].id]);
+  await platformAudit('school_logo_uploaded', null, 'school', req.params.code, { logoPath }, req.ip);
+  res.json({ ok: true, logoPath });
 }));
 
 // ── Edit a school's details ─────────────────────────────────────────────────

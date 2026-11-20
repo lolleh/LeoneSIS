@@ -735,3 +735,22 @@ test('platform admin can list every user in a school and reset any password', as
   });
   assert.equal(adminLogin.data.user.role, 'admin');
 });
+
+test('platform admin can upload a school logo that the login page serves', async () => {
+  const code = process.env.TEST_SCHOOL_CODE;
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const form = new FormData();
+  form.append('logo', new Blob([png], { type: 'image/png' }), 'crest.png');
+  const res = await fetch(`${BASE}/platform/schools/${code}/logo`, {
+    method: 'POST', headers: { authorization: `Bearer ${platformToken}` }, body: form,
+  });
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.ok(data.logoPath.startsWith('logos/'));
+
+  const { data: detail } = await api('GET', `/platform/schools/${code}`, { token: platformToken, expect: 200 });
+  assert.equal(detail.school.logo_path, data.logoPath);
+
+  const served = await fetch(`${BASE}/auth/logo/${code}`);
+  assert.equal(served.status, 200);
+});

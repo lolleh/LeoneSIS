@@ -28,24 +28,26 @@ export default function PlatformLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4">
-      <div className="w-full max-w-md">
-        <div className="mb-6 text-center text-white">
-          {/* Light plaque so the navy/green wordmark stays legible on the dark canvas */}
-          <div className="relative mx-auto mb-5 inline-block">
-            <div className="ns-soft-pulse pointer-events-none absolute -inset-6 -z-10 rounded-full bg-mint-400/20 blur-2xl" aria-hidden />
-            <div className="rounded-[22px] bg-white/95 p-4 shadow-[0_20px_55px_-22px_rgba(45,224,167,0.45)] ring-1 ring-white/60 sm:p-5">
-              <img
-                src="/leonesis-logo.png?v=3"
-                alt="LeoneSIS"
-                className="w-52 sm:w-64"
-              />
-            </div>
-          </div>
-          <h1 className="text-xl font-bold">Platform Administration</h1>
-          <p className="mt-1 text-xs text-slate-400">Restricted to LeoneSIS operators</p>
+    <div
+      className="relative flex min-h-screen items-center justify-center overflow-hidden px-4"
+      style={{ background: 'linear-gradient(135deg, #f4faf7 0%, #f4faf7 78%, #F5F5DC 100%)' }}
+    >
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="aurora-a absolute -left-40 -top-52 h-[38rem] w-[38rem] rounded-full bg-mint-300/45 blur-[130px]" />
+        <div className="aurora-b absolute -right-40 top-1/4 h-[30rem] w-[30rem] rounded-full bg-mango-300/35 blur-[120px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(244,250,247,0.7)_85%)]" />
+      </div>
+      <div className="relative z-10 w-full max-w-md">
+        <div className="mb-6 text-center">
+          <img
+            src="/leonesis-logo.png?v=3"
+            alt="LeoneSIS"
+            className="ns-logo-reveal mx-auto mb-5 w-56 drop-shadow-[0_16px_28px_rgba(15,23,42,0.10)] sm:w-64"
+          />
+          <h1 className="text-xl font-bold text-slate-900">Platform Administration</h1>
+          <p className="mt-1 text-xs text-slate-500">Restricted to LeoneSIS operators</p>
         </div>
-        <Card className="p-6">
+        <Card className="bg-white/85 p-6 backdrop-blur sm:p-7">
           <form onSubmit={submit} className="space-y-4">
             <Field label="Username" required>
               <Input value={username} onChange={(e) => setUsername(e.target.value)} required />

@@ -133,6 +133,7 @@ function RegisterSchoolModal({ onClose, onDone }: { onClose: () => void; onDone:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [creds, setCreds] = useState<string | null>(null);
+  const [logo, setLogo] = useState<File | null>(null);
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
   const setAdmin = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
 
@@ -152,7 +153,16 @@ function RegisterSchoolModal({ onClose, onDone }: { onClose: () => void; onDone:
           fullName: f.adminFullName, email: f.adminEmail || undefined,
         },
       });
-      setCreds(`School code: ${res.school.code}\nDatabase: ${res.school.db_name}\nAdministrator: ${res.adminUsername}`);
+      let logoNote = '';
+      if (logo) {
+        try {
+          const form = new FormData();
+          form.append('logo', logo);
+          await api('POST', `/platform/schools/${res.school.code}/logo`, form);
+          logoNote = '\nSchool logo uploaded';
+        } catch (e: any) { logoNote = `\nLogo upload failed: ${e.message}`; }
+      }
+      setCreds(`School code: ${res.school.code}\nDatabase: ${res.school.db_name}\nAdministrator: ${res.adminUsername}${logoNote}`);
       onDone(`School "${f.name}" registered with its own database.`);
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
@@ -207,6 +217,9 @@ function RegisterSchoolModal({ onClose, onDone }: { onClose: () => void; onDone:
           <Field label="Phone"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+232 ..." /></Field>
           <Field label="Official email"><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
           <Field label="Headteacher name"><Input value={f.headteacherName} onChange={(e) => set('headteacherName', e.target.value)} /></Field>
+          <Field label="School logo" hint="Optional — shown on the login page (JPG/PNG, max 3 MB)">
+            <Input type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
+          </Field>
 
           <div className="sm:col-span-2 mt-2 border-t border-slate-100 pt-4">
             <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Initial administrator account</h4>
