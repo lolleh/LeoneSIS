@@ -9,9 +9,10 @@ interface SchoolOption { code: string; name: string; logo_path: string | null; p
 
 /**
  * LeoneSIS sign-in — "soft aurora" theme.
- * A light mint/lavender canvas lets the dark navy-and-green LeoneSIS wordmark
- * display clearly without a backing panel. Slow-drifting pastel glows, a
- * frosted white form card and school-branded accents complete the look.
+ * A light mint canvas lets the dark navy-and-green LeoneSIS wordmark display
+ * clearly without a backing panel. Palette: Mint 60% · Mango 30% · Beige 10%
+ * (#F5F5DC). Slow-drifting pastel glows, a frosted white form card and
+ * school-branded accents complete the look.
  */
 export default function LoginPage() {
   const [schools, setSchools] = useState<SchoolOption[]>([]);
@@ -78,12 +79,18 @@ export default function LoginPage() {
   const labelCls = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f4faf7] text-slate-900 lg:flex-row">
-      {/* ── Pastel aurora background ───────────────────────────────────── */}
+    <div
+      className="relative flex min-h-screen flex-col overflow-hidden text-slate-900 lg:flex-row"
+      style={{ background: 'linear-gradient(135deg, #f4faf7 0%, #f4faf7 78%, #F5F5DC 100%)' }}
+    >
+      {/* ── Pastel aurora: Mint 60 · Mango 30 · Beige 10 ───────────────── */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
         <div className="aurora-a absolute -left-48 -top-56 h-[44rem] w-[44rem] rounded-full bg-mint-300/50 blur-[130px]" />
         <div className="aurora-b absolute -right-40 top-1/4 h-[34rem] w-[34rem] rounded-full bg-mango-300/40 blur-[120px]" />
-        <div className="aurora-c absolute -bottom-44 left-1/3 h-[22rem] w-[22rem] rounded-full bg-mint-400/25 blur-[120px]" />
+        <div
+          className="aurora-c absolute -bottom-40 right-1/4 h-[22rem] w-[22rem] rounded-full blur-[120px]"
+          style={{ backgroundColor: '#F5F5DC', opacity: 0.9 }}
+        />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(244,250,247,0.72)_85%)]" />
         <div
           className="absolute inset-0 opacity-[0.045]"
@@ -136,10 +143,10 @@ export default function LoginPage() {
           </div>
 
           <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white bg-white/85 p-7 shadow-[0_28px_70px_-28px_rgba(15,23,42,0.22)] backdrop-blur-xl">
-            {/* Mint 60 · Mango 30 accent hairline */}
+            {/* Mint 60 · Mango 30 · Beige 10 accent hairline */}
             <div
               className="ns-accent-bar absolute inset-x-0 top-0 h-[3px]"
-              style={{ background: 'linear-gradient(90deg, #0ea47a 0%, #2de0a7 40%, #2de0a7 60%, #ffb443 85%, #ffb443 90%, #0ea47a 100%)' }}
+              style={{ background: 'linear-gradient(90deg, #0ea47a 0%, #2de0a7 40%, #2de0a7 60%, #ffb443 80%, #ffb443 90%, #F5F5DC 96%, #0ea47a 100%)' }}
               aria-hidden
             />
             {/* Card header */}

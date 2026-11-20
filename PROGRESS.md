@@ -263,6 +263,13 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   still uses purple accents) — say the word to apply 60/30 there too
 - ✅ README login screenshot recaptured
 
+## Login palette — add Beige 10%
+- ✅ Added beige `#F5F5DC` as the 10% accent: a warm base gradient in the
+  bottom-right corner, a soft third aurora glow, and a short beige segment in
+  the card's palette hairline
+- ✅ Final login palette: Mint 60% · Mango 30% · Beige 10%; logo still crisp
+- ✅ README login screenshot recaptured
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication
