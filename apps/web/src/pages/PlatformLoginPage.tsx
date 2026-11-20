@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { Button, Card, Field, Input } from '../components/ui';
-import { ShieldCheck } from 'lucide-react';
 
 export default function PlatformLoginPage() {
   const [username, setUsername] = useState('');
@@ -32,7 +31,17 @@ export default function PlatformLoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center text-white">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-700"><ShieldCheck size={22} /></div>
+          {/* Light plaque so the navy/green wordmark stays legible on the dark canvas */}
+          <div className="relative mx-auto mb-5 inline-block">
+            <div className="ns-soft-pulse pointer-events-none absolute -inset-6 -z-10 rounded-full bg-mint-400/20 blur-2xl" aria-hidden />
+            <div className="rounded-[22px] bg-white/95 p-4 shadow-[0_20px_55px_-22px_rgba(45,224,167,0.45)] ring-1 ring-white/60 sm:p-5">
+              <img
+                src="/leonesis-logo.png?v=3"
+                alt="LeoneSIS"
+                className="w-52 sm:w-64"
+              />
+            </div>
+          </div>
           <h1 className="text-xl font-bold">Platform Administration</h1>
           <p className="mt-1 text-xs text-slate-400">Restricted to LeoneSIS operators</p>
         </div>

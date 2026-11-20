@@ -276,6 +276,9 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   sets each school's `logo_path`, so crests survive `--reset`
 - ✅ Selected school's crest appears in the login dropdown and selected row; the
   emblem beside **Welcome back** is always the LeoneSIS logo
+- ✅ Platform Administration login now shows the full LeoneSIS wordmark on a
+  light plaque with a soft mint halo, replacing the generic shield icon;
+  verified at desktop and mobile widths
 - ✅ Schools without a supplied crest use coloured initials in the selector and
   the LeoneSIS emblem in the card header
 - ✅ Homepage canvas and header are now mint (`mint-50`); dashboard cards use a
