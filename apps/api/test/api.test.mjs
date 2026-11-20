@@ -426,7 +426,7 @@ test('school logo upload: admin sets it, login page can fetch it publicly', asyn
   await api('DELETE', '/school/logo', { token: adminToken, expect: 200 });
 });
 
-// ── Enrollment, structure, teacher profiles (NextSIS 6+3+3) ────────────────
+// ── Enrollment, structure, teacher profiles (LeoneSIS 6+3+3) ────────────────
 
 test('standard PS/JSS/SSS structure and Sierra Leone subject catalogue seed idempotently', async () => {
   const { data: ref } = await api('GET', '/academics/reference', { token: adminToken, expect: 200 });

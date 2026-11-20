@@ -1,5 +1,5 @@
 /**
- * Seed the NextSIS demo dataset: nine real Sierra Leonean sample schools,
+ * Seed the LeoneSIS demo dataset: nine real Sierra Leonean sample schools,
  * each with administrators, teachers, parents and students.
  *
  * Usage (from the repo root):
@@ -213,7 +213,7 @@ async function seedSchool(spec: SchoolSpec) {
     const u = await q(
       `INSERT INTO users (username, password_hash, role, full_name, email, qualifications)
        VALUES ($1,$2,'teacher',$3,$4,$5) RETURNING id`,
-      [`teacher${i + 1}`, hash, `${first} ${last}`, `teacher${i + 1}@nextsis.sl`, quals],
+      [`teacher${i + 1}`, hash, `${first} ${last}`, `teacher${i + 1}@leonesis.sl`, quals],
     );
     const tid = u.rows[0].id as string;
     teacherIds.push(tid);
@@ -327,7 +327,7 @@ async function seedSchool(spec: SchoolSpec) {
     }
   };
   await startConversation(
-    'Welcome to NextSIS',
+    'Welcome to LeoneSIS',
     'Hello! Welcome to the new term. Reply here if you have any questions about your classes or assignments.',
     studentUserIds.slice(0, 1),
   );

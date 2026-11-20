@@ -1,6 +1,6 @@
 -- Complete the Sierra Leone 6+3+3 class structure and add rooms.
 -- Safe to run on existing schools: everything is idempotent and existing
--- class names, streams and NextSIS data are preserved.
+-- class names, streams and LeoneSIS data are preserved.
 
 -- 1. All standard classes (PS Class 1-6, JSS 1-3, SSS 1-3).
 INSERT INTO classes (name, level, seq) VALUES

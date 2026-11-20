@@ -1,7 +1,7 @@
 /**
  * Reference data for Sierra Leonean schools.
  *
- * SCHOOL_LEVELS is the canonical 6+3+3 structure used by NextSIS:
+ * SCHOOL_LEVELS is the canonical 6+3+3 structure used by LeoneSIS:
  *   Primary School (PS)      – Class 1 … Class 6
  *   Junior Secondary (JSS)   – JSS 1 … JSS 3
  *   Senior Secondary (SSS)   – SSS 1 … SSS 3

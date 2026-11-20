@@ -8,7 +8,7 @@ import { ChevronDown, Eye, EyeOff, Search, ShieldCheck, Globe } from 'lucide-rea
 interface SchoolOption { code: string; name: string; logo_path: string | null; primary_color: string; education_level: string; district: string }
 
 /**
- * NextSIS sign-in — "midnight aurora" theme.
+ * LeoneSIS sign-in — "midnight aurora" theme.
  * Cohesive dark canvas with slow-drifting colour glows, a frosted glass
  * form card, and school-branded accents (the selected school's colour tints
  * the CTA and its logo appears in the card header).
@@ -93,12 +93,8 @@ export default function LoginPage() {
 
       {/* ── Brand side ─────────────────────────────────────────────────── */}
       <div className="relative z-10 hidden flex-1 flex-col justify-between p-8 lg:flex lg:p-12 xl:p-14">
-        <header className="hidden items-center gap-4 lg:flex">
-          <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-14 w-14 lg:h-16 lg:w-16" />
-          <div>
-            <div className="text-xl font-extrabold tracking-tight lg:text-2xl">NextSIS</div>
-            <div className="text-[11px] text-mint-300/90">Multi-School Student Information System</div>
-          </div>
+        <header className="hidden lg:flex">
+          <img src="/leonesis-logo.png?v=3" alt="LeoneSIS — Every Student. Every School. One System." className="w-64 xl:w-72" />
         </header>
 
         <div className="hidden max-w-2xl lg:block">
@@ -115,7 +111,7 @@ export default function LoginPage() {
         <footer className="hidden items-center gap-2 text-[11px] text-slate-500 lg:flex">
           <Globe size={12} /> Africa/Freetown (UTC+0) · SLE · English
           <span className="mx-2 text-slate-700">|</span>
-          © {new Date().getFullYear()} NextSIS
+          © {new Date().getFullYear()} LeoneSIS
         </footer>
       </div>
 
@@ -124,8 +120,8 @@ export default function LoginPage() {
         <div className="w-full max-w-[26rem]">
           {/* Compact brand for mobile */}
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <img src="/nextsis-icon.png?v=2" alt="" className="h-11 w-11" />
-            <div className="text-lg font-extrabold tracking-tight">NextSIS</div>
+            <img src="/leonesis-icon.png?v=3" alt="" className="h-11 w-11" />
+            <div className="text-lg font-extrabold tracking-tight">LeoneSIS</div>
           </div>
 
           <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.045] p-7 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
@@ -140,7 +136,7 @@ export default function LoginPage() {
               <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg" style={{ width: 52, height: 52 }}>
                 {selected?.logo_path
                   ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full object-contain p-1" />
-                  : <img src="/nextsis-icon.png?v=2" alt="NextSIS" className="h-full w-full object-contain p-1.5" />}
+                  : <img src="/leonesis-icon.png?v=3" alt="LeoneSIS" className="h-full w-full object-contain p-1.5" />}
               </div>
               <div className="min-w-0">
                 <h2 className="text-lg font-bold tracking-tight">Welcome back</h2>

@@ -1,8 +1,10 @@
-# NextSIS — Multi-School Student Information System
+# LeoneSIS — Multi-School Student Information System
+
+> Every Student. Every School. One System.
 
 A production-ready, multi-tenant **Student Information System** for schools in Sierra
 Leone. Every school gets its **own dedicated PostgreSQL database**, under one central
-platform for registration and oversight. NextSIS covers the full school day: enrolment,
+platform for registration and oversight. LeoneSIS covers the full school day: enrolment,
 attendance, examinations and report cards, fees, homework, a PDF library, timetables,
 messaging and announcements.
 
@@ -17,7 +19,7 @@ Senior Secondary (SSS 1–3).
 
 | School login | Platform console |
 | --- | --- |
-| <img src="docs/screenshots/01-login.png" alt="NextSIS login page" width="420"> | <img src="docs/screenshots/08-platform-console.png" alt="Platform console" width="420"> |
+| <img src="docs/screenshots/01-login.png" alt="LeoneSIS login page" width="420"> | <img src="docs/screenshots/08-platform-console.png" alt="Platform console" width="420"> |
 
 | Admin dashboard | Parent dashboard (child switcher) |
 | --- | --- |
@@ -139,7 +141,7 @@ the same credentials work on both login pages.
 
 ---
 
-## Using NextSIS (role guide)
+## Using LeoneSIS (role guide)
 
 ### School administrator
 

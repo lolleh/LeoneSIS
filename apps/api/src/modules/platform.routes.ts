@@ -393,7 +393,7 @@ export async function ensureVambaPlatformAdmin(): Promise<void> {
   await cq(
     `INSERT INTO platform_users (username, email, password_hash, full_name, role, status)
      VALUES ($1,$2,$3,$4,'super_admin','active')`,
-    ['vlolleh', 'vlolleh@nextsis.sl', hash, 'Vamba Lolleh'],
+    ['vlolleh', 'vlolleh@leonesis.sl', hash, 'Vamba Lolleh'],
   );
   console.log('[platform] platform admin ready — username: vlolleh password: password');
 }

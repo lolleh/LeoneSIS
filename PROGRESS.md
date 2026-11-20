@@ -127,7 +127,7 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   are preserved. Minimum two rooms enforced on deletion; `POST /rooms/seed`
   and a Rooms summary on the Subjects & Structure page
 - ✅ Enrollment form: gender limited to Female/Male; "Previous school" is a dropdown
-  of schools with a NextSIS account plus "Other School…", which reveals a free-text
+  of schools with a LeoneSIS account plus "Other School…", which reveals a free-text
   field only when selected; class, SSS stream and room selectors; room recorded on
   the student and shown in the list/profile
 - ✅ New parent accounts can be given a custom username and password both in the
@@ -215,6 +215,21 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   credential tables, and an honest Known limitations section
 - ✅ Production notes updated (60 MB proxy body limit for multi-file attachments,
   uploads volume now includes certificates and message files)
+
+## Rebrand — LeoneSIS
+- ✅ Product name changed from NextSIS to **LeoneSIS** everywhere: page titles,
+  login and platform headers, config `platform.name`, package name, docs and
+  generated demo data/content
+- ✅ New logo artwork supplied by the user: full transparent wordmark
+  `leonesis-logo.png`, 512 px transparent emblem `leonesis-icon.png`, and
+  `favicon.png`. Old NextSIS assets removed; all URLs cache-busted to `?v=3`
+- ✅ Login brand side now displays the full supplied wordmark; card header and
+  platform console use the emblem crop; both verified transparent on the dark
+  canvas (no black box)
+- ✅ Tagline updated to "Every Student. Every School. One System."
+- ✅ All eight README screenshots recaptured with the new branding
+- ⚙️ Infrastructure identifiers (`sis_school_*` databases, container names,
+  `/api` paths, workspace package names) intentionally unchanged
 
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their

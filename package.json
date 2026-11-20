@@ -1,8 +1,8 @@
 {
-  "name": "nextsis",
+  "name": "leonesis",
   "version": "0.1.0",
   "private": true,
-  "description": "NextSIS — Multi-School Student Information Management System for Sierra Leone",
+  "description": "LeoneSIS — Multi-School Student Information Management System for Sierra Leone",
   "workspaces": [
     "apps/api",
     "apps/web",

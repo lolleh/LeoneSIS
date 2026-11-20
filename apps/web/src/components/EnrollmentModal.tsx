@@ -205,7 +205,7 @@ export default function EnrollmentModal({
                   onChange={(e) => set('previousSchoolChoice', e.target.value)}
                 >
                   <option value="">— No previous school —</option>
-                  <optgroup label="Schools on NextSIS">
+                  <optgroup label="Schools on LeoneSIS">
                     {schools.map((s) => <option key={s.code} value={s.code}>{s.name}{s.district ? ` · ${s.district}` : ''}</option>)}
                   </optgroup>
                   <option value={OTHER_SCHOOL}>Other School…</option>
