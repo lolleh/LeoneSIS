@@ -32,6 +32,9 @@ Senior Secondary (SSS 1–3).
 | Messaging (student) | My Attendance |
 | --- | --- |
 | <img src="docs/screenshots/06-messages.png" alt="Messages" width="420"> | <img src="docs/screenshots/07-my-attendance.png" alt="My Attendance" width="420"> |
+| School crest on login | Mint homepage |
+| --- | --- |
+| <img src="docs/screenshots/09-school-crest.png" alt="School crest shown on login" width="420"> | <img src="docs/screenshots/02-dashboard-admin.png" alt="Mint dashboard" width="420"> |
 
 ---
 
@@ -68,9 +71,13 @@ Senior Secondary (SSS 1–3).
   parents see their own
 - **School calendar** — holidays, exams, meetings and deadlines with a year-grouped view
 - **Analytics** — per-class ranking and per-subject performance over approved results
-- **Branding** — school logo on the login page and sidebar; school colours throughout
+- **Branding** — each school can have its own crest, shown in the login dropdown and
+  sign-in card whenever that school is selected; school colours throughout. Six
+  sample schools ship with crests in `scripts/school-logos/`.
 - **Subscriptions** — trial / active / expired lifecycles; expiry blocks access instantly
 - **Timetable** — weekly grid with teacher double-booking prevention
+- **Responsive** — layouts adapt from 320 px phones through tablets to wide desktops;
+  tables scroll horizontally, form grids collapse and dashboard stat cards stack
 
 ---
 
@@ -102,17 +109,25 @@ Open <http://localhost:5173>.
 
 ### Sample schools
 
-| School | Sections |
-| --- | --- |
-| Holy Trinity Secondary School | JSS + SSS |
-| Prince of Wales Secondary School | JSS + SSS |
-| Sierra Leone Grammar School | JSS + SSS |
-| Annie Walsh Memorial School | JSS + SSS |
-| Albert Academy | JSS + SSS |
-| St. Joseph's Secondary School | JSS + SSS |
-| **Providence International High School** | **Primary + JSS + SSS** |
-| Koidu Girls Secondary School | JSS + SSS |
-| Christ the King College (CKC) | JSS + SSS |
+| School | Sections | Crest |
+| --- | --- | --- |
+| Holy Trinity Secondary School | JSS + SSS | ✅ |
+| Prince of Wales Secondary School | JSS + SSS | — |
+| Sierra Leone Grammar School | JSS + SSS | ✅ |
+| Annie Walsh Memorial School | JSS + SSS | ✅ |
+| Albert Academy | JSS + SSS | ✅ |
+| St. Joseph's Secondary School | JSS + SSS | — |
+| **Providence International High School** | **Primary + JSS + SSS** | — |
+| Koidu Girls Secondary School | JSS + SSS | ✅ |
+| Christ the King College (CKC) | JSS + SSS | ✅ |
+
+The six available crests live in `scripts/school-logos/` and are applied to each school
+by `npm run seed:demo`, so they survive a `--reset`. On the login page they appear in
+the school selector; the emblem beside **Welcome back** is always the LeoneSIS logo.
+
+Schools without a supplied crest fall back to their coloured initials badge in the
+selector and the LeoneSIS emblem in the card header. An administrator can also upload
+a different crest at any time from **Settings → School logo**.
 
 Every school has an admin, two qualified teachers, two parents (each linked to three
 children), six students with portal accounts, subjects, rooms, results, attendance,

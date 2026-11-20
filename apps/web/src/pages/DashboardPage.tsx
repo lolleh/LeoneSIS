@@ -20,7 +20,7 @@ export default function DashboardPage() {
     api('GET', '/school/dashboard').then(setData).catch((e) => setErr(e.message));
   }, []);
 
-  if (err) return <Card className="p-6 text-sm text-red-600">{err}</Card>;
+  if (err) return <Card soft className="p-6 text-sm text-red-600">{err}</Card>;
   if (!data) return <Loading />;
   const firstName = (session?.user.fullName ?? session?.user.username ?? '').split(' ')[0];
 
@@ -41,7 +41,7 @@ export default function DashboardPage() {
           <StatCard label="Classes" value={data.totals.classes} icon={<BookOpen size={20} />} accent="bg-mango-50 text-mango-700" />
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
+          <Card soft className="lg:col-span-2">
             <CardHeader title="Attendance trend" subtitle="Present rate, last 30 days" />
             <div className="h-56 px-4 pb-4">
               {trend.length ? (
@@ -57,7 +57,7 @@ export default function DashboardPage() {
               ) : <EmptyState title="No attendance data yet" />}
             </div>
           </Card>
-          <Card>
+          <Card soft>
             <CardHeader title="Today's attendance" />
             <div className="h-56 px-4 pb-4">
               {data.attendanceToday.length ? (
@@ -75,7 +75,7 @@ export default function DashboardPage() {
           </Card>
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
+          <Card soft className="lg:col-span-2">
             <CardHeader title="Enrolment by class" />
             <div className="h-56 px-4 pb-4">
               <ResponsiveContainer width="100%" height="100%">
@@ -89,7 +89,7 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </div>
           </Card>
-          <Card>
+          <Card soft>
             <CardHeader title="Alerts" />
             <div className="space-y-3 px-5 pb-5">
               <div className="flex items-center gap-3 rounded-xl bg-mango-50 px-4 py-3">
@@ -132,7 +132,7 @@ export default function DashboardPage() {
           <StatCard label="Recent conversations" value={data.recentConversations} icon={<ClipboardList size={20} />} accent="bg-mint-100 text-mint-700" />
         </div>
         <div className="grid gap-5 lg:grid-cols-2">
-          <Card>
+          <Card soft>
             <CardHeader title="My classes & subjects" />
             <div className="divide-y divide-slate-100 px-5 pb-4">
               {data.assignments.length === 0 && <EmptyState title="No class assignments yet" subtitle="Ask your administrator to assign you to classes." />}
@@ -147,7 +147,7 @@ export default function DashboardPage() {
               ))}
             </div>
           </Card>
-          <Card>
+          <Card soft>
             <CardHeader title="Attendance pending" subtitle="Classes not yet marked today" />
             <div className="divide-y divide-slate-100 px-5 pb-4">
               {data.attendancePending.length === 0 && <EmptyState icon={<CheckCircle2 size={20} />} title="All done for today" />}
@@ -179,7 +179,7 @@ export default function DashboardPage() {
           <StatCard label="Late days" value={data.attendance.counts.find((c: any) => c.status === 'late')?.n ?? 0} icon={<Clock size={20} />} accent="bg-mango-50 text-mango-700" />
         </div>
         <div className="grid gap-5 lg:grid-cols-2">
-          <Card>
+          <Card soft>
             <CardHeader title="Latest grades" />
             <div className="divide-y divide-slate-100 px-5 pb-4">
               {data.recentGrades.length === 0 && <EmptyState title="No published results yet" />}
@@ -194,7 +194,7 @@ export default function DashboardPage() {
               ))}
             </div>
           </Card>
-          <Card>
+          <Card soft>
             <CardHeader title="Announcements" />
             <div className="divide-y divide-slate-100 px-5 pb-4">
               {data.announcements.length === 0 && <EmptyState title="No announcements" />}
@@ -207,7 +207,7 @@ export default function DashboardPage() {
             </div>
           </Card>
         </div>
-        <Card>
+        <Card soft>
           <CardHeader title="My timetable" />
           <TimetableGrid slots={data.timetable} />
         </Card>
@@ -255,9 +255,9 @@ function ParentDashboard({ data, firstName }: { data: any; firstName: string }) 
       </div>
 
       {allChildren.length > 0 && (
-        <Card className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+        <Card soft className="flex flex-wrap items-center gap-3 px-5 py-3.5">
           <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Viewing child</span>
-          <Select value={selected} onChange={(e) => choose(e.target.value)} className="min-w-[240px] max-w-sm">
+          <Select value={selected} onChange={(e) => choose(e.target.value)} className="w-full min-w-0 sm:w-auto sm:min-w-[240px] sm:max-w-sm">
             {allChildren.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.first_name} {c.last_name} — {c.class_name ?? 'No class'}
@@ -272,9 +272,9 @@ function ParentDashboard({ data, firstName }: { data: any; firstName: string }) 
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
-        {children.length === 0 && <Card className="lg:col-span-2"><EmptyState icon={<UserRound size={20} />} title="No children linked yet" subtitle="Contact the school office to link your children." /></Card>}
+        {children.length === 0 && <Card soft className="lg:col-span-2"><EmptyState icon={<UserRound size={20} />} title="No children linked yet" subtitle="Contact the school office to link your children." /></Card>}
         {children.map((c: any) => (
-          <Card key={c.id} className="p-5">
+          <Card soft key={c.id} className="p-5">
             <div className="mb-3 flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-mint-50 text-sm font-bold text-mint-700">
                 {c.first_name[0]}{c.last_name[0]}

@@ -115,7 +115,7 @@ function AddEventModal({ onClose, onDone }: { onClose: () => void; onDone: (msg:
     <Modal title="Add calendar event" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Title" required><Input value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="Mid-term break" required /></Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Type">
             <Select value={f.eventType} onChange={(e) => set('eventType', e.target.value)}>
               {Object.entries(TYPE_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -123,7 +123,7 @@ function AddEventModal({ onClose, onDone }: { onClose: () => void; onDone: (msg:
           </Field>
           <Field label="Starts" required><Input type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} required /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Ends (optional)"><Input type="date" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} /></Field>
         </div>
         <Field label="Description"><Textarea value={f.description} onChange={(e: any) => set('description', e.target.value)} rows={3} /></Field>

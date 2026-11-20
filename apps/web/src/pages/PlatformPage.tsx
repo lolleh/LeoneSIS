@@ -55,7 +55,7 @@ export default function PlatformPage() {
       <div className="mx-auto max-w-6xl space-y-5 p-5">
         {!dash ? <Loading /> : (
           <>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard label="Registered schools" value={dash.totalSchools} icon={<Building2 size={20} />} />
               <StatCard label="Active schools" value={dash.schoolsByStatus?.active ?? 0} icon={<Building2 size={20} />} accent="bg-emerald-50 text-emerald-700" />
               <StatCard label="Total students" value={dash.totalStudents} icon={<GraduationCap size={20} />} accent="bg-violet-50 text-violet-700" />
@@ -262,7 +262,7 @@ function SubscriptionModal({ school, onClose, onDone }: { school: any; onClose: 
             ? <>Current: <b className="capitalize">{sub.status}</b>{sub.ends_on ? <> · ends {sub.ends_on}</> : ''}{sub.plan_name ? <> · plan {sub.plan_name}</> : ''}</>
             : 'No subscription recorded yet. Schools without a subscription row are unaffected; an "expired" row blocks access.'}
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Status">
             <Select value={f.status} onChange={(e) => set('status', e.target.value)}>
               <option value="trial">Trial</option>

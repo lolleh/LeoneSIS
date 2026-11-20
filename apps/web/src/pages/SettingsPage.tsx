@@ -56,7 +56,7 @@ export default function SettingsPage() {
           <CardHeader title="Identity & branding" action={<Palette size={16} className="text-slate-400" />} />
           <div className="space-y-4 px-5 pb-5">
             <Field label="School display name"><Input value={settings.school_name ?? ''} onChange={(e) => set('school_name', e.target.value)} /></Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Primary colour">
                 <div className="flex gap-2">
                   <input type="color" value={settings.primary_color ?? '#1d4ed8'} onChange={(e) => set('primary_color', e.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300" />
@@ -75,7 +75,7 @@ export default function SettingsPage() {
               <div className="h-10 w-10 rounded-xl" style={{ backgroundColor: settings.secondary_color }} />
               <div className="rounded-xl px-3 py-2 text-xs font-bold text-white" style={{ backgroundColor: settings.primary_color }}>Preview button</div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Contact phone"><Input value={settings.contact_phone ?? ''} onChange={(e) => set('contact_phone', e.target.value)} placeholder="+232 ..." /></Field>
               <Field label="Contact email"><Input value={settings.contact_email ?? ''} onChange={(e) => set('contact_email', e.target.value)} /></Field>
             </div>
@@ -86,11 +86,11 @@ export default function SettingsPage() {
         <Card>
           <CardHeader title="Local configuration" action={<MapPin size={16} className="text-slate-400" />} subtitle="Sierra Leone defaults" />
           <div className="space-y-4 px-5 pb-5">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Currency"><Input value={settings.currency ?? 'SLE'} onChange={(e) => set('currency', e.target.value)} /></Field>
               <Field label="Timezone"><Input value={settings.timezone ?? 'Africa/Freetown'} onChange={(e) => set('timezone', e.target.value)} /></Field>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Ranking on report cards">
                 <Select value={String(settings.enable_ranking ?? true)} onChange={(e) => set('enable_ranking', e.target.value === 'true')}>
                   <option value="true">Enabled</option>

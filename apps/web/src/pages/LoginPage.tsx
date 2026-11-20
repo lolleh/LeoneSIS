@@ -76,7 +76,7 @@ export default function LoginPage() {
   const accentText = selected ? '#ffffff' : '#052e22';
   const inputCls =
     'w-full rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 transition outline-none focus:border-mint-500 focus:bg-white focus:ring-4 focus:ring-mint-500/10';
-  const labelCls = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500';
+  const labelCls = 'mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 sm:text-[11px] sm:tracking-[0.14em]';
 
   return (
     <div
@@ -142,7 +142,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white bg-white/85 p-7 shadow-[0_28px_70px_-28px_rgba(15,23,42,0.22)] backdrop-blur-xl">
+          <div className="ns-enter relative overflow-hidden rounded-[24px] border border-white bg-white/85 p-5 shadow-[0_28px_70px_-28px_rgba(15,23,42,0.22)] backdrop-blur-xl sm:rounded-[28px] sm:p-7">
             {/* Mint 60 · Mango 30 · Beige 10 accent hairline */}
             <div
               className="ns-accent-bar absolute inset-x-0 top-0 h-[3px]"
@@ -151,10 +151,9 @@ export default function LoginPage() {
             />
             {/* Card header */}
             <div className="mb-6 flex items-center gap-3.5">
-              <div className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-2xl bg-mint-50 ring-1 ring-mint-100">
-                {selected?.logo_path
-                  ? <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-full w-full object-contain p-1" />
-                  : <img src="/leonesis-icon.png?v=3" alt="LeoneSIS" className="h-full w-full object-contain p-1.5" />}
+              {/* Always the LeoneSIS emblem here — the school crest stays in the selector */}
+              <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-mint-50 ring-1 ring-mint-100">
+                <img src="/leonesis-icon.png?v=3" alt="LeoneSIS" className="h-full w-full object-contain p-1.5" />
               </div>
               <div className="min-w-0">
                 <h2 className="text-lg font-bold tracking-tight text-slate-900">Welcome back</h2>
@@ -177,9 +176,13 @@ export default function LoginPage() {
                     <span className="flex min-w-0 items-center gap-2.5">
                       {selected ? (
                         <>
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: selected.primary_color }}>
-                            {selected.name.slice(0, 2).toUpperCase()}
-                          </span>
+                          {selected.logo_path ? (
+                            <img src={`/api/auth/logo/${selected.code}`} alt="" className="h-6 w-6 shrink-0 rounded object-contain" />
+                          ) : (
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: selected.primary_color }}>
+                              {selected.name.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
                           <span className="truncate font-medium text-slate-900">{selected.name}</span>
                           <span className="shrink-0 font-mono text-[10px] text-slate-400">{selected.code}</span>
                         </>
@@ -211,9 +214,13 @@ export default function LoginPage() {
                             onClick={() => { setSelected(s); setDropOpen(false); }}
                             className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-slate-50 ${selected?.code === s.code ? 'bg-mint-50' : ''}`}
                           >
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: s.primary_color }}>
-                              {s.name.slice(0, 2).toUpperCase()}
-                            </span>
+                            {s.logo_path ? (
+                              <img src={`/api/auth/logo/${s.code}`} alt="" className="h-7 w-7 shrink-0 rounded object-contain" />
+                            ) : (
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white" style={{ backgroundColor: s.primary_color }}>
+                                {s.name.slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
                             <span className="min-w-0">
                               <span className="block truncate text-sm font-medium text-slate-900">{s.name}</span>
                               <span className="block text-[10px] text-slate-500">{s.district || s.education_level} · {s.code}</span>

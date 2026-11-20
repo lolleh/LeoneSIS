@@ -270,7 +270,24 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
 - ✅ Final login palette: Mint 60% · Mango 30% · Beige 10%; logo still crisp
 - ✅ README login screenshot recaptured
 
+## School crests, mint homepage and responsive layout
+- ✅ Added six school crests from `/home/ubuntu/Documents/School Logos` into
+  `scripts/school-logos/`; the seed script copies them into tenant uploads and
+  sets each school's `logo_path`, so crests survive `--reset`
+- ✅ Selected school's crest appears in the login dropdown and selected row; the
+  emblem beside **Welcome back** is always the LeoneSIS logo
+- ✅ Schools without a supplied crest use coloured initials in the selector and
+  the LeoneSIS emblem in the card header
+- ✅ Homepage canvas and header are now mint (`mint-50`); dashboard cards use a
+  soft mint tint instead of white
+- ✅ Responsive pass: tables scroll horizontally with a minimum width, form
+  grids collapse to one column on small screens, sidebar caps at 86vw, main
+  padding scales, stat cards stack on phones, login labels/cards fit 320 px
+- ✅ Verified at 320 / 390 / 768 / 1024 / 1600 px; README updated with the crest
+  table and a ninth screenshot; all screenshots recaptured
+
 ## Remaining / Known limitations (honest)
+- ⬜ Three sample schools have no crest file; admins can upload one in Settings
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication
 - ⬜ Admission numbers still use an annual `COUNT(*)` sequence, so concurrent

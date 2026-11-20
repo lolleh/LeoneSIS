@@ -160,11 +160,11 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
       <form onSubmit={submit} className="space-y-4">
         <Field label="Full name" required><Input value={f.fullName} onChange={(e) => set('fullName', e.target.value)} required /></Field>
         <Field label="Username" required hint="Letters, digits, dot, dash, underscore"><Input value={f.username} onChange={(e) => set('username', e.target.value)} required /></Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Email"><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
           <Field label="Phone"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Role">
             <Select value={f.role} onChange={(e) => set('role', e.target.value)}>
               <option value="teacher">Teacher</option>

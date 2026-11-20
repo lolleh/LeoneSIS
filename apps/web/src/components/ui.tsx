@@ -4,9 +4,9 @@ import type { ReactNode, ButtonHTMLAttributes, InputHTMLAttributes, SelectHTMLAt
 import { X } from 'lucide-react';
 import { Loader2 } from 'lucide-react';
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = '', soft = false }: { children: ReactNode; className?: string; soft?: boolean }) {
   return (
-    <div className={`rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 ${className}`}>
+    <div className={`rounded-2xl ${soft ? 'bg-mint-50/80 shadow-sm ring-1 ring-mint-200/70' : 'bg-white shadow-sm ring-1 ring-slate-200/70'} ${className}`}>
       {children}
     </div>
   );
@@ -26,7 +26,7 @@ export function CardHeader({ title, subtitle, action }: { title: string; subtitl
 
 export function StatCard({ label, value, icon, accent = 'bg-blue-50 text-blue-700' }: { label: string; value: ReactNode; icon?: ReactNode; accent?: string }) {
   return (
-    <Card className="flex items-center gap-4 p-5">
+    <Card className="flex flex-col items-start gap-2.5 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
       {icon && <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent}`}>{icon}</div>}
       <div className="min-w-0">
         <div className="text-2xl font-bold tracking-tight text-slate-900">{value}</div>
@@ -169,7 +169,7 @@ export function Modal({ title, children, onClose, wide }: { title: string; child
 export function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty?: boolean }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="w-full min-w-[600px] text-left text-sm">
         <thead>
           <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
             {head.map((h) => <th key={h} className="px-5 py-2.5 font-semibold">{h}</th>)}

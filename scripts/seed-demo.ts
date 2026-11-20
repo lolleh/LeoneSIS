@@ -18,6 +18,9 @@
  *   student1 … student6 / password
  */
 import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
 import bcrypt from 'bcryptjs';
 import { initCentral, central } from '../apps/api/src/db/central.js';
@@ -32,6 +35,17 @@ const DEMO_USER_PASSWORD = 'password';
 // Shared school-admin account that works in every school database.
 const CROSS_SCHOOL_ADMIN = { username: 'vlolleh', password: 'password', fullName: 'Vamba Lolleh' };
 const DEPRECATED_ADMIN_USERNAME = 'vllleh'; // earlier typo — removed on each seed run
+
+/** Crest files stored in scripts/school-logos, keyed by exact school name. */
+const SCHOOL_LOGOS: Record<string, string> = {
+  'Albert Academy': 'albert-academy.jpeg',
+  'Annie Walsh Memorial School': 'annie-walsh.png',
+  'Christ the King College (CKC)': 'ckc.jpeg',
+  'Holy Trinity Secondary School': 'holy-trinity.jpeg',
+  'Koidu Girls Secondary School': 'koidu.jpeg',
+  'Sierra Leone Grammar School': 'sierra-leone-grammar.png',
+};
+
 const TEACHER_PASSWORD = DEMO_USER_PASSWORD;
 const PARENT_PASSWORD = DEMO_USER_PASSWORD;
 const STUDENT_PASSWORD = DEMO_USER_PASSWORD;
@@ -371,6 +385,29 @@ async function seedSchool(spec: SchoolSpec) {
   console.log(`  code ${reg.code} · ${classRows.length} classes · ${studentIds.length} students · 2 teachers · 2 parents`);
 }
 
+/** Attach each school's crest so the login page shows it when that school is chosen. */
+async function ensureSchoolLogos() {
+  const sourceDir = fileURLToPath(new URL('./school-logos/', import.meta.url));
+  const targetDir = path.join(config.uploads.dir, 'logos');
+  fs.mkdirSync(targetDir, { recursive: true });
+  let applied = 0;
+  for (const [name, file] of Object.entries(SCHOOL_LOGOS)) {
+    const src = path.join(sourceDir, file);
+    if (!fs.existsSync(src)) continue;
+    const { rows } = await central.query<{ code: string }>(`SELECT code FROM schools WHERE name = $1`, [name]);
+    if (!rows.length) continue;
+    const code = rows[0].code;
+    const ext = path.extname(file).toLowerCase();
+    fs.copyFileSync(src, path.join(targetDir, `${code}${ext}`));
+    await central.query(
+      `UPDATE schools SET logo_path = $1, updated_at = now() WHERE code = $2`,
+      [`logos/${code}${ext}`, code],
+    );
+    applied += 1;
+  }
+  console.log(`School logos applied to ${applied} school(s).`);
+}
+
 /** Students, teachers and parents use one shared demo password in every school. */
 async function ensureCommonPasswords() {
   const { rows } = await central.query<{ db_name: string }>(`SELECT db_name FROM schools`);
@@ -448,6 +485,7 @@ async function main() {
   // Always run: reaches existing schools even when seeding was skipped.
   await ensureCommonPasswords();
   await ensureCrossSchoolAdmin();
+  await ensureSchoolLogos();
   console.log(`   All schools: ${CROSS_SCHOOL_ADMIN.username} / ${CROSS_SCHOOL_ADMIN.password} (Vamba Lolleh, admin)`);
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { api } from '../api';
 import {
@@ -70,6 +70,8 @@ export default function AppLayout() {
   const nav = useNavigate();
   const role = session?.user.role ?? 'admin';
   const items = NAV[role] ?? NAV.admin;
+  // The homepage carries the full Mint treatment; inner pages keep the neutral canvas.
+  const onDashboard = useLocation().pathname === '/dashboard';
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -101,7 +103,7 @@ export default function AppLayout() {
     <div className="flex min-h-screen bg-slate-100">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 transform bg-slate-900 text-slate-300 transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[86vw] transform bg-slate-900 text-slate-300 transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
           {session?.school.logoPath ? (
@@ -137,9 +139,9 @@ export default function AppLayout() {
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:px-6">
+        <header className={`sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur lg:px-6 ${onDashboard ? 'border-mint-200 bg-mint-50/90' : 'border-slate-200 bg-white/90'}`}>
           <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)}><Menu size={18} /></button>
-          <div className="hidden text-sm font-semibold text-slate-700 lg:block">{session?.school.name}</div>
+          <div className="hidden truncate text-sm font-semibold text-slate-700 lg:block">{session?.school.name}</div>
           <div className="ml-auto flex items-center gap-1.5">
             {/* Notifications */}
             <div ref={notifRef} className="relative">
@@ -205,7 +207,7 @@ export default function AppLayout() {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 lg:p-6">
+        <main className={`min-w-0 flex-1 p-3 sm:p-5 lg:p-6 xl:p-8 ${onDashboard ? 'bg-mint-50' : ''}`}>
           <Outlet />
         </main>
       </div>
