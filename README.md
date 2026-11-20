@@ -1,7 +1,5 @@
 # LeoneSIS — Multi-School Student Information System
 
-> Every Student. Every School. One System.
-
 A production-ready, multi-tenant **Student Information System** for schools in Sierra
 Leone. Every school gets its **own dedicated PostgreSQL database**, under one central
 platform for registration and oversight. LeoneSIS covers the full school day: enrolment,
