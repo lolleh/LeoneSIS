@@ -81,9 +81,9 @@ export default function LoginPage() {
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f4faf7] text-slate-900 lg:flex-row">
       {/* ── Pastel aurora background ───────────────────────────────────── */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="aurora-a absolute -left-48 -top-56 h-[40rem] w-[40rem] rounded-full bg-mint-300/45 blur-[130px]" />
-        <div className="aurora-b absolute -right-40 top-1/4 h-[32rem] w-[32rem] rounded-full bg-plum-300/35 blur-[120px]" />
-        <div className="aurora-c absolute -bottom-44 left-1/3 h-[24rem] w-[24rem] rounded-full bg-mango-300/30 blur-[120px]" />
+        <div className="aurora-a absolute -left-48 -top-56 h-[44rem] w-[44rem] rounded-full bg-mint-300/50 blur-[130px]" />
+        <div className="aurora-b absolute -right-40 top-1/4 h-[34rem] w-[34rem] rounded-full bg-mango-300/40 blur-[120px]" />
+        <div className="aurora-c absolute -bottom-44 left-1/3 h-[22rem] w-[22rem] rounded-full bg-mint-400/25 blur-[120px]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(244,250,247,0.72)_85%)]" />
         <div
           className="absolute inset-0 opacity-[0.045]"
@@ -110,7 +110,7 @@ export default function LoginPage() {
             One platform.
             <br />
             Every school.
-            <span className="mt-2 block bg-gradient-to-r from-mint-600 from-10% via-plum-600 via-72% to-mango-700 to-100% bg-clip-text text-2xl leading-snug text-transparent xl:text-3xl">
+            <span className="mt-2 block bg-gradient-to-r from-mint-700 from-0% via-mint-600 via-40% to-mango-700 to-68% bg-clip-text text-2xl leading-snug text-transparent xl:text-3xl">
               Smarter education management
             </span>
           </h1>
@@ -136,10 +136,10 @@ export default function LoginPage() {
           </div>
 
           <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white bg-white/85 p-7 shadow-[0_28px_70px_-28px_rgba(15,23,42,0.22)] backdrop-blur-xl">
-            {/* Mint 50 · Purple 30 · Mango 10 accent hairline */}
+            {/* Mint 60 · Mango 30 accent hairline */}
             <div
               className="ns-accent-bar absolute inset-x-0 top-0 h-[3px]"
-              style={{ background: 'linear-gradient(90deg, #2de0a7 0%, #2de0a7 50%, #8b5cf6 80%, #ffb443 100%, #2de0a7 100%)' }}
+              style={{ background: 'linear-gradient(90deg, #0ea47a 0%, #2de0a7 40%, #2de0a7 60%, #ffb443 85%, #ffb443 90%, #0ea47a 100%)' }}
               aria-hidden
             />
             {/* Card header */}

@@ -4,8 +4,8 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
   /* ── LeoneSIS palette ───────────────────────────────────────────────
-     Mint 50% · Purple 30% · Mango 10% — the house palette used by the
-     login page and dashboard. */
+     Login page: Mint 60% · Mango 30%. Other modules may use purple
+     accents; the tokens below are shared. */
   --color-mint-50: #e8fbf4;
   --color-mint-100: #d3f7e9;
   --color-mint-300: #6ff0c8;

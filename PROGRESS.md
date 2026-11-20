@@ -253,6 +253,16 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
   styles; mobile header uses the emblem unframed
 - ✅ README login screenshot recaptured again
 
+## Login palette — Mint 60% / Mango 30%
+- ✅ Removed all purple from the login page: aurora glows are now a large mint,
+  a medium mango and a small mint accent; the payoff line gradients
+  mint → mango and the palette hairline runs mint 60% → mango 30%
+- ✅ Digital aurora: the mint glow is visibly dominant on the left, mango warms
+  the right; logo remains crisp on the light canvas
+- ✅ Shared design-token comment updated; dashboard palette left unchanged (it
+  still uses purple accents) — say the word to apply 60/30 there too
+- ✅ README login screenshot recaptured
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication
