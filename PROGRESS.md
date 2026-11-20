@@ -231,6 +231,17 @@ Status legend: ✅ implemented & tested · 🟡 partially implemented · ⬜ not
 - ⚙️ Infrastructure identifiers (`sis_school_*` databases, container names,
   `/api` paths, workspace package names) intentionally unchanged
 
+## Login page — clear logo and motion
+- ✅ Logo now sits in a frosted light plaque with a soft mint halo so the dark
+  navy/green LeoneSIS wordmark is fully legible on the aurora canvas; enlarged
+  to `w-72` / `xl:w-80`
+- ✅ Mobile compact brand uses the transparent emblem on a light pill
+- ✅ Animation set: drifting aurora glows, logo reveal + gentle float, pulsing
+  halo, staggered headline/card/link entrances, and a shimmering palette hairline
+- ✅ All motion respects `prefers-reduced-motion`; verified each keyframe is
+  applied via computed styles and captured desktop/mobile screenshots
+- ✅ README login screenshot recaptured
+
 ## Remaining / Known limitations (honest)
 - ⬜ The subject catalogue is a starter list — schools must confirm it against their
   current Ministry of Education curriculum; it is not an official MoE publication

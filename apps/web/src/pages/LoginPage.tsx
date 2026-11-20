@@ -93,11 +93,17 @@ export default function LoginPage() {
 
       {/* ── Brand side ─────────────────────────────────────────────────── */}
       <div className="relative z-10 hidden flex-1 flex-col justify-between p-8 lg:flex lg:p-12 xl:p-14">
-        <header className="hidden lg:flex">
-          <img src="/leonesis-logo.png?v=3" alt="LeoneSIS — Every Student. Every School. One System." className="w-64 xl:w-72" />
+        <header className="hidden lg:block ns-logo-reveal">
+          <div className="relative">
+            {/* Halo behind the plaque keeps the logo crisp against the aurora */}
+            <div className="ns-soft-pulse pointer-events-none absolute -inset-8 -z-10 rounded-[48px] bg-mint-400/20 blur-3xl" aria-hidden />
+            <div className="ns-logo-float rounded-[28px] border border-white/70 bg-white/95 p-6 shadow-[0_28px_70px_-28px_rgba(45,224,167,0.45)] backdrop-blur-xl xl:p-7">
+              <img src="/leonesis-logo.png?v=3" alt="LeoneSIS — Every Student. Every School. One System." className="w-72 xl:w-80" />
+            </div>
+          </div>
         </header>
 
-        <div className="hidden max-w-2xl lg:block">
+        <div className="hidden max-w-2xl lg:block ns-enter-late">
           <h1 className="text-4xl font-extrabold leading-[1.1] tracking-tight xl:text-5xl">
             One platform.
             <br />
@@ -119,16 +125,21 @@ export default function LoginPage() {
       <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10 lg:py-14">
         <div className="w-full max-w-[26rem]">
           {/* Compact brand for mobile */}
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <img src="/leonesis-icon.png?v=3" alt="" className="h-11 w-11" />
-            <div className="text-lg font-extrabold tracking-tight">LeoneSIS</div>
+          <div className="ns-enter mb-6 flex items-center gap-3 lg:hidden">
+            <div className="rounded-xl bg-white/95 p-1.5 shadow-lg ring-1 ring-white/60">
+              <img src="/leonesis-icon.png?v=3" alt="" className="h-10 w-10" />
+            </div>
+            <div>
+              <div className="text-lg font-extrabold tracking-tight">LeoneSIS</div>
+              <div className="text-[10px] text-mint-300/90">Every Student. Every School. One System.</div>
+            </div>
           </div>
 
           <div className="ns-enter relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.045] p-7 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
             {/* Mint 50 · Purple 30 · Mango 10 accent hairline */}
             <div
-              className="absolute inset-x-0 top-0 h-[3px]"
-              style={{ background: 'linear-gradient(90deg, #2de0a7 0%, #2de0a7 50%, #8b5cf6 80%, #ffb443 100%)' }}
+              className="ns-accent-bar absolute inset-x-0 top-0 h-[3px]"
+              style={{ background: 'linear-gradient(90deg, #2de0a7 0%, #2de0a7 50%, #8b5cf6 80%, #ffb443 100%, #2de0a7 100%)' }}
               aria-hidden
             />
             {/* Card header */}

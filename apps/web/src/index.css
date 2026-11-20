@@ -53,14 +53,42 @@
   from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+@keyframes ns-logo-reveal {
+  from { opacity: 0; transform: translateY(-14px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ns-logo-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-7px); }
+}
+@keyframes ns-accent-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+@keyframes ns-soft-pulse {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 0.9; }
+}
+
 .aurora-a { animation: ns-drift-a 22s ease-in-out infinite; }
 .aurora-b { animation: ns-drift-b 26s ease-in-out infinite; }
 .aurora-c { animation: ns-drift-c 30s ease-in-out infinite; }
 .ns-enter { animation: ns-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .ns-enter-delay { animation: ns-fade-up 0.6s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ns-enter-late { animation: ns-fade-up 0.7s 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ns-logo-reveal { animation: ns-logo-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ns-logo-float { animation: ns-logo-float 7s ease-in-out 1s infinite; }
+.ns-accent-bar {
+  animation: ns-accent-shimmer 7s ease-in-out infinite;
+  background-size: 220% 100%;
+}
+.ns-soft-pulse { animation: ns-soft-pulse 5s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .aurora-a, .aurora-b, .aurora-c, .ns-enter, .ns-enter-delay { animation: none !important; }
+  .aurora-a, .aurora-b, .aurora-c, .ns-enter, .ns-enter-delay, .ns-enter-late,
+  .ns-logo-reveal, .ns-logo-float, .ns-accent-bar, .ns-soft-pulse {
+    animation: none !important;
+  }
 }
 
 /* Print: report cards only */
