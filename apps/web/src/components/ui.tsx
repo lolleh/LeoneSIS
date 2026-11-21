@@ -40,7 +40,7 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' 
 export function Button({ variant = 'primary', loading, className = '', children, disabled, ...rest }: BtnProps) {
   const base = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed';
   const styles = {
-    primary: 'bg-blue-700 text-white hover:bg-blue-800 focus-visible:ring-blue-600 shadow-sm',
+    primary: 'bg-mint-700 text-white hover:bg-mint-600 focus-visible:ring-mint-600 shadow-sm',
     secondary: 'bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:ring-slate-400',
     danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500 shadow-sm',
     ghost: 'text-slate-600 hover:bg-slate-100',
@@ -53,7 +53,7 @@ export function Button({ variant = 'primary', loading, className = '', children,
   );
 }
 
-const fieldCls = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50';
+const fieldCls = 'w-full rounded-xl border border-[#c8bfae] bg-[#faf7f0] px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 transition focus:border-mint-600 focus:outline-none focus:ring-2 focus:ring-mint-600/20 disabled:bg-slate-50';
 
 export function Field({ label, children, hint, required }: { label: string; children: ReactNode; hint?: string; required?: boolean }) {
   return (
@@ -83,7 +83,7 @@ export function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?
     green: 'bg-emerald-50 text-emerald-700',
     red: 'bg-red-50 text-red-700',
     amber: 'bg-amber-50 text-amber-700',
-    blue: 'bg-blue-50 text-blue-700',
+    blue: 'bg-mint-50 text-mint-700',
   }[tone];
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tones}`}>{children}</span>;
 }

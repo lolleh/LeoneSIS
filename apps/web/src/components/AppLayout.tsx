@@ -70,7 +70,7 @@ export default function AppLayout() {
   const nav = useNavigate();
   const role = session?.user.role ?? 'admin';
   const items = NAV[role] ?? NAV.admin;
-  // The homepage carries the full Mint treatment; inner pages keep the neutral canvas.
+  // The homepage carries the warm PIH-inspired treatment; inner pages keep the neutral canvas.
   const onDashboard = useLocation().pathname === '/dashboard';
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -97,13 +97,13 @@ export default function AppLayout() {
     await api('POST', '/comms/notifications/read').catch(() => undefined);
   };
 
-  const accent = session?.school.primaryColor ?? '#1d4ed8';
+  const accent = session?.school.primaryColor ?? '#0f8a3d';
 
   return (
-    <div className="flex min-h-screen bg-slate-100">
+    <div className={`flex min-h-screen ${onDashboard ? 'bg-[#ece8e1]' : 'bg-slate-100'}`}>
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[86vw] transform bg-slate-900 text-slate-300 transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[86vw] transform bg-[#3e362a] font-bold text-slate-200 transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
           {session?.school.logoPath ? (
@@ -114,8 +114,8 @@ export default function AppLayout() {
             </div>
           )}
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-white">{session?.school.name}</div>
-            <div className="text-[10px] text-slate-400">{session?.school.code}</div>
+            <div className="truncate text-sm font-bold text-white">{session?.school.name}</div>
+            <div className="text-[10px] font-bold text-slate-400">{session?.school.code}</div>
           </div>
           <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}><X size={18} /></button>
         </div>
@@ -126,7 +126,7 @@ export default function AppLayout() {
               to={it.to}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${isActive ? 'text-white shadow-sm' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`
+                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold transition ${isActive ? 'text-white shadow-sm' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`
               }
               style={({ isActive }) => (isActive ? { backgroundColor: accent } : undefined)}
             >
@@ -139,7 +139,7 @@ export default function AppLayout() {
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className={`sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur lg:px-6 ${onDashboard ? 'border-mint-200 bg-mint-50/90' : 'border-slate-200 bg-white/90'}`}>
+        <header className={`sticky top-0 z-30 flex h-16 items-center gap-3 border-b px-4 backdrop-blur lg:px-6 ${onDashboard ? 'border-[#d9d2c4] bg-[#f8f4ec]/95' : 'border-slate-200 bg-white/90'}`}>
           <button className="rounded-lg p-2 hover:bg-slate-100 lg:hidden" onClick={() => setSidebarOpen(true)}><Menu size={18} /></button>
           <div className="hidden truncate text-sm font-semibold text-slate-700 lg:block">{session?.school.name}</div>
           <div className="ml-auto flex items-center gap-1.5">
@@ -207,7 +207,7 @@ export default function AppLayout() {
           </div>
         </header>
 
-        <main className={`min-w-0 flex-1 p-3 sm:p-5 lg:p-6 xl:p-8 ${onDashboard ? 'bg-mint-50' : ''}`}>
+        <main className={`min-w-0 flex-1 p-3 sm:p-5 lg:p-6 xl:p-8 ${onDashboard ? 'bg-[#ece8e1]' : ''}`}>
           <Outlet />
         </main>
       </div>
