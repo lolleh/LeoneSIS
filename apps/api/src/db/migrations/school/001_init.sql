@@ -247,7 +247,7 @@ CREATE TABLE library_resources (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title          TEXT NOT NULL,
   author         TEXT,
-  category       TEXT NOT NULL DEFAULT 'textbook', -- textbook | past_paper | revision | study_guide | reading
+  category       TEXT NOT NULL DEFAULT 'textbook', -- textbook | past_paper | revision | study_guide | reading | waec_syllabus | bece_syllabus
   subject_id     UUID REFERENCES subjects(id) ON DELETE SET NULL,
   class_id       UUID REFERENCES classes(id) ON DELETE SET NULL,
   description    TEXT,

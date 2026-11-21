@@ -11,6 +11,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.m
 
 const CATEGORY_LABELS: Record<string, string> = {
   textbook: 'Textbook', past_paper: 'Past Paper', revision: 'Revision', study_guide: 'Study Guide', reading: 'Reading Material',
+  waec_syllabus: 'WAEC Syllabus', bece_syllabus: 'BECE Syllabus',
 };
 
 export default function LibraryPage() {

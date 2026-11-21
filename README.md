@@ -30,9 +30,6 @@ Senior Secondary (SSS 1–3).
 | Messaging (student) | My Attendance |
 | --- | --- |
 | <img src="docs/screenshots/06-messages.png" alt="Messages" width="420"> | <img src="docs/screenshots/07-my-attendance.png" alt="My Attendance" width="420"> |
-| School crest on login | Mint homepage |
-| --- | --- |
-| <img src="docs/screenshots/09-school-crest.png" alt="School crest shown on login" width="420"> | <img src="docs/screenshots/02-dashboard-admin.png" alt="Mint dashboard" width="420"> |
 
 ---
 

@@ -53,7 +53,7 @@ router.post('/', requireRole('admin', 'teacher'), upload.fields([
   const body = parseBody(z.object({
     title: z.string().min(2).max(160),
     author: z.string().max(120).optional(),
-    category: z.enum(['textbook', 'past_paper', 'revision', 'study_guide', 'reading']).default('textbook'),
+    category: z.enum(['textbook', 'past_paper', 'revision', 'study_guide', 'reading', 'waec_syllabus', 'bece_syllabus']).default('textbook'),
     subjectId: z.string().uuid().optional(),
     classId: z.string().uuid().optional(),
     description: z.string().max(1000).optional(),
