@@ -14,9 +14,10 @@ Native Android client scaffold for LeoneSIS, built with **Kotlin** and **Jetpack
 - `app/src/main/java/sl/leonesis/mobile/` — application code
   - `MainActivity.kt` — entry activity and placeholder welcome screen
   - `api/ApiConfig.kt` — API base URL placeholder (`BuildConfig.API_BASE_URL`)
-  - `ui/theme/` — basic Compose theme (mint/mango/beige accents)
+  - `ui/theme/` — basic Compose theme (navy/blue/green accents)
 - `app/src/main/AndroidManifest.xml` — app manifest (includes `INTERNET` permission)
 - `app/build.gradle.kts` — module config and dependencies
+- `gradlew`, `gradle/wrapper/` — pinned Gradle 8.9 wrapper for AGP 8.7.2
 
 ## API configuration
 
@@ -29,11 +30,12 @@ For a physical device, point this to your machine's LAN IP or a public HTTPS end
 
 ## Getting started
 
-1. Install Android Studio (with Android SDK / platform tools).
-2. Open the `apps/android` directory in Android Studio.
-3. Let Gradle sync (Android Studio can create/update the Gradle wrapper if needed).
-4. Start the LeoneSIS API locally (`npm run dev:api` from the repo root) if using the local backend.
-5. Run the app on an emulator or device.
+1. Install JDK 17+ and the Android SDK with `platforms;android-35`, `build-tools;35.0.0` and `platform-tools`.
+2. Set `ANDROID_HOME` (for example `$HOME/Android/Sdk`) and add `$ANDROID_HOME/platform-tools` to `PATH`.
+3. Build from the CLI: `ANDROID_HOME=$HOME/Android/Sdk ./gradlew assembleDebug`.
+4. Open the `apps/android` directory in Android Studio if you prefer IDE sync and an emulator.
+5. Start the LeoneSIS API locally (`npm run dev:api` from the repo root) if using the local backend.
+6. Run the app on an emulator or device.
 
 ## Next steps
 

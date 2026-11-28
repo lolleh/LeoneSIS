@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Loading, Modal, Select, StatCard, Table, Toast } from '../components/ui';
-import { Building2, GraduationCap, Users, LogOut, Plus, Search } from 'lucide-react';
+import {
+  Building2, GraduationCap, Users, LogOut, Plus, Search, LayoutDashboard, School, Activity,
+  ShieldCheck, BookOpen, CalendarCheck, ClipboardList, Wallet, Library, MessageSquare, Settings,
+  ArrowUpRight, RefreshCcw,
+} from 'lucide-react';
 
-/** Platform super-admin console: register schools, monitor, suspend/reactivate. */
 export default function PlatformPage() {
   const [dash, setDash] = useState<any>(null);
   const [schools, setSchools] = useState<any[] | null>(null);
+  const [logs, setLogs] = useState<any[]>([]);
   const [showRegister, setShowRegister] = useState(false);
   const [subFor, setSubFor] = useState<any | null>(null);
   const [detailFor, setDetailFor] = useState<any | null>(null);
@@ -17,7 +21,6 @@ export default function PlatformPage() {
       api<any>('GET', '/platform/dashboard'),
       api<{ schools: any[] }>('GET', '/platform/schools'),
     ]);
-    // Attach each school's latest subscription status for the table
     const subs = await Promise.allSettled(
       s.schools.map((sc) => api<{ subscription: any }>('GET', `/platform/schools/${sc.code}/subscription`)),
     );
@@ -27,7 +30,11 @@ export default function PlatformPage() {
     });
     setDash(d); setSchools(enriched);
   };
-  useEffect(() => { load().catch(() => undefined); }, []);
+
+  useEffect(() => {
+    load().catch(() => undefined);
+    api<any>('GET', '/platform/audit-logs?limit=8').then((d) => setLogs(d.logs ?? [])).catch(() => undefined);
+  }, []);
 
   const setStatus = async (code: string, status: string) => {
     try {
@@ -44,68 +51,185 @@ export default function PlatformPage() {
     window.location.href = '/platform-login';
   };
 
+  const navItems = [
+    { label: 'Dashboard', icon: LayoutDashboard, active: true },
+    { label: 'Schools', icon: School },
+    { label: 'Academics', icon: BookOpen },
+    { label: 'Attendance', icon: CalendarCheck },
+    { label: 'Results', icon: ClipboardList },
+    { label: 'Fees', icon: Wallet },
+    { label: 'Library', icon: Library },
+    { label: 'Messages', icon: MessageSquare },
+    { label: 'Settings', icon: Settings },
+  ];
+  const statuses = Object.entries(dash?.schoolsByStatus ?? {});
+  const activePct = dash?.totalSchools ? Math.round(((dash.schoolsByStatus?.active ?? 0) / dash.totalSchools) * 100) : 0;
+
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="flex h-16 items-center gap-3 border-b border-slate-200 bg-slate-900 px-5 text-white">
-        <img src="/leonesis-icon.png?v=3" alt="" className="h-9 w-9" />
-        <div className="text-sm font-bold">LeoneSIS — Platform Administration</div>
-        <button onClick={logout} className="ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"><LogOut size={14} /> Sign out</button>
-      </header>
+    <div className="flex min-h-screen bg-brand-50">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[250px] flex-col bg-gradient-to-b from-brand-800 via-brand-900 to-[#00164b] text-white shadow-2xl shadow-brand-900/30 lg:flex">
+        <div className="flex h-[76px] items-center gap-3 border-b border-white/10 px-5">
+          <img src="/leonesis-icon.png?v=4" alt="" className="h-10 w-10 rounded-xl bg-white p-1" />
+          <div>
+            <div className="text-sm font-extrabold">LeoneSIS</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-brand-200">Platform Console</div>
+          </div>
+        </div>
+        <div className="px-5 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-200/80">Menu</div>
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-6">
+          {navItems.map((n) => (
+            <button
+              key={n.label}
+              type="button"
+              onClick={() => {
+                if (n.label === 'Dashboard' || n.label === 'Schools') return;
+                setToast({ msg: `${n.label} is available in the school portal.`, tone: 'green' });
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition ${
+                n.active ? 'bg-brand-600 text-white shadow-lg shadow-brand-900/30' : 'text-brand-100/80 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <n.icon size={17} /> {n.label}
+            </button>
+          ))}
+        </nav>
+        <div className="border-t border-white/10 p-4">
+          <div className="rounded-2xl bg-white/10 p-3.5">
+            <div className="flex items-center gap-2 text-xs font-bold"><ShieldCheck size={14} /> Secure platform</div>
+            <p className="mt-1 text-[10px] leading-relaxed text-brand-100/70">School data remains isolated by database.</p>
+          </div>
+        </div>
+      </aside>
 
-      <div className="mx-auto max-w-6xl space-y-5 p-5">
-        {!dash ? <Loading /> : (
-          <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Registered schools" value={dash.totalSchools} icon={<Building2 size={20} />} />
-              <StatCard label="Active schools" value={dash.schoolsByStatus?.active ?? 0} icon={<Building2 size={20} />} accent="bg-emerald-50 text-emerald-700" />
-              <StatCard label="Total students" value={dash.totalStudents} icon={<GraduationCap size={20} />} accent="bg-violet-50 text-violet-700" />
-              <StatCard label="Total teachers" value={dash.totalTeachers} icon={<Users size={20} />} accent="bg-amber-50 text-amber-700" />
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col lg:ml-[250px]">
+        <header className="sticky top-0 z-30 flex h-[76px] items-center gap-3 border-b border-brand-100 bg-white/95 px-5 backdrop-blur lg:px-7">
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand-400">LeoneSIS Platform</div>
+            <div className="truncate text-sm font-extrabold text-brand-800">Platform Dashboard</div>
+          </div>
+          <button onClick={logout} className="ml-auto flex items-center gap-2 rounded-xl border border-brand-100 bg-white px-3 py-2 text-xs font-bold text-brand-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600">
+            <LogOut size={14} /> Sign out
+          </button>
+        </header>
 
-            <Card>
-              <CardHeader
-                title="Registered schools"
-                subtitle="Each school runs on its own isolated database"
-                action={<Button onClick={() => setShowRegister(true)}><Plus size={15} /> Register school</Button>}
-              />
-              {!schools ? <Loading /> : schools.length === 0 ? (
-                <EmptyState icon={<Building2 size={20} />} title="No schools yet" subtitle="Register the first school to provision its database." />
-              ) : (
-                <Table head={['Code', 'School', 'Type', 'Level', 'District', 'Status', 'Subscription', '']}>
-                  {schools.map((s) => (
-                    <tr key={s.id}>
-                      <td className="px-5 py-3 font-mono text-xs font-bold text-blue-700">{s.code}</td>
-                      <td className="px-5 py-3">
-                        <button
-                          className="font-semibold text-blue-700 hover:underline"
-                          onClick={() => setDetailFor(s)}
-                          title="View details and enrolled students"
-                        >{s.name}</button>
-                      </td>
-                      <td className="px-5 py-3 text-xs capitalize text-slate-600">{s.school_type.replace('_', ' ')}</td>
-                      <td className="px-5 py-3 text-xs uppercase text-slate-600">{s.education_level}</td>
-                      <td className="px-5 py-3 text-xs text-slate-600">{s.district ?? '—'}</td>
-                      <td className="px-5 py-3">
-                        <Badge tone={s.status === 'active' ? 'green' : s.status === 'suspended' ? 'red' : 'slate'}>{s.status}</Badge>
-                      </td>
-                      <td className="px-5 py-3">
-                        {s.sub_status ? <Badge tone={s.sub_status === 'active' ? 'green' : s.sub_status === 'expired' ? 'red' : 'amber'}>{s.sub_status}{s.sub_ends_on ? ` → ${s.sub_ends_on}` : ''}</Badge> : <Badge>none</Badge>}
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="flex justify-end gap-2 text-xs">
-                          <button className="font-semibold text-slate-500 hover:text-blue-700" onClick={() => setSubFor(s)}>Subscription</button>
-                          {s.status === 'active'
-                            ? <button className="font-semibold text-red-600 hover:underline" onClick={() => setStatus(s.code, 'suspended')}>Suspend</button>
-                            : <button className="font-semibold text-emerald-600 hover:underline" onClick={() => setStatus(s.code, 'active')}>Reactivate</button>}
+        <main className="ls-enter min-w-0 flex-1 space-y-5 p-4 sm:p-6 lg:p-8">
+          {!dash ? <Loading /> : (
+            <>
+              <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 px-6 py-7 text-white shadow-lg shadow-brand-900/20">
+                <div className="pointer-events-none absolute -bottom-24 -right-16 h-64 w-64 rounded-full bg-success-500/25 blur-2xl" aria-hidden />
+                <div className="relative">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-brand-200">Welcome to LeoneSIS Platform</div>
+                  <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-[38px]">Platform Dashboard</h1>
+                  <p className="mt-1.5 max-w-2xl text-sm text-brand-100/85">Every Student. Every School. One System. Monitor the national school network from one place.</p>
+                </div>
+              </section>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard label="Registered schools" value={dash.totalSchools} icon={<School size={20} />} accent="bg-brand-50 text-brand-700" />
+                <StatCard label="Active schools" value={dash.schoolsByStatus?.active ?? 0} icon={<Building2 size={20} />} accent="bg-success-50 text-success-700" />
+                <StatCard label="Total students" value={dash.totalStudents} icon={<GraduationCap size={20} />} accent="bg-brand-100 text-brand-700" />
+                <StatCard label="Total teachers" value={dash.totalTeachers} icon={<Users size={20} />} accent="bg-success-100 text-success-700" />
+              </div>
+
+              <div className="grid gap-5 lg:grid-cols-3">
+                <Card className="lg:col-span-2">
+                  <CardHeader title="School Performance" subtitle={`${activePct}% of registered schools are active`} action={<Badge tone="blue">{dash.totalSchools} schools</Badge>} />
+                  <div className="space-y-4 px-5 pb-5">
+                    {statuses.length === 0 && <EmptyState title="No schools registered yet" />}
+                    {statuses.map(([status, count]: [string, any]) => {
+                      const pct = dash.totalSchools ? Math.round((count / dash.totalSchools) * 100) : 0;
+                      return (
+                        <div key={status}>
+                          <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-brand-700">
+                            <span className="capitalize">{status.replace('_', ' ')}</span>
+                            <span>{count} · {pct}%</span>
+                          </div>
+                          <div className="h-2.5 overflow-hidden rounded-full bg-brand-100">
+                            <div className="h-full rounded-full bg-gradient-to-r from-brand-600 to-success-500" style={{ width: `${pct}%` }} />
+                          </div>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-            </Card>
-          </>
-        )}
+                      );
+                    })}
+                  </div>
+                </Card>
+
+                <Card id="platform-activity">
+                  <CardHeader title="Recent Activities" subtitle="Latest platform audit entries" action={<RefreshCcw size={15} className="text-brand-400" />} />
+                  <div className="space-y-3 px-5 pb-5">
+                    {logs.length === 0 && <EmptyState icon={<Activity size={20} />} title="No activity recorded yet" />}
+                    {logs.map((l, i) => (
+                      <div key={l.id ?? i} className="flex gap-3 rounded-xl bg-brand-50/70 p-3">
+                        <span className="ls-icon-box h-8 w-8 rounded-lg"><Activity size={14} /></span>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-bold text-brand-800">{l.action ?? l.event ?? 'Platform activity'}</div>
+                          <div className="text-[10px] text-brand-500">{l.admin_username ?? l.actor ?? 'Platform admin'} · {new Date(l.created_at).toLocaleString()}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader title="Quick Actions" />
+                <div className="grid gap-3 px-5 pb-5 sm:grid-cols-3">
+                  <button onClick={() => setShowRegister(true)} className="flex items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-4 text-left transition hover:border-brand-300 hover:bg-brand-100">
+                    <span className="ls-icon-box"><Plus size={18} /></span>
+                    <span className="flex-1 text-xs font-bold text-brand-800">Register school</span>
+                    <ArrowUpRight size={15} className="text-brand-500" />
+                  </button>
+                  <button onClick={() => { if (schools?.length) setSubFor(schools[0]); else setToast({ msg: 'Register a school first.', tone: 'red' }); }} className="flex items-center gap-3 rounded-2xl border border-brand-100 bg-success-50 p-4 text-left transition hover:border-success-300">
+                    <span className="ls-icon-box bg-success-50 text-success-700"><Wallet size={18} /></span>
+                    <span className="flex-1 text-xs font-bold text-brand-800">Manage subscriptions</span>
+                    <ArrowUpRight size={15} className="text-success-700" />
+                  </button>
+                  <button onClick={() => document.getElementById('platform-activity')?.scrollIntoView({ behavior: 'smooth' })} className="flex items-center gap-3 rounded-2xl border border-brand-100 bg-white p-4 text-left transition hover:border-brand-300">
+                    <span className="ls-icon-box"><Activity size={18} /></span>
+                    <span className="flex-1 text-xs font-bold text-brand-800">View audit log</span>
+                    <ArrowUpRight size={15} className="text-brand-500" />
+                  </button>
+                </div>
+              </Card>
+
+              <Card>
+                <CardHeader
+                  title="Registered Schools"
+                  subtitle="Each school runs on its own isolated database"
+                  action={<Button onClick={() => setShowRegister(true)}><Plus size={15} /> Register school</Button>}
+                />
+                {!schools ? <Loading /> : schools.length === 0 ? (
+                  <EmptyState icon={<Building2 size={20} />} title="No schools yet" subtitle="Register the first school to provision its database." />
+                ) : (
+                  <Table head={['Code', 'School', 'Type', 'Level', 'District', 'Status', 'Subscription', '']}>
+                    {schools.map((s) => (
+                      <tr key={s.id} className="hover:bg-brand-50/60">
+                        <td className="px-5 py-3 font-mono text-xs font-bold text-brand-600">{s.code}</td>
+                        <td className="px-5 py-3">
+                          <button className="font-bold text-brand-700 hover:underline" onClick={() => setDetailFor(s)} title="View details and enrolled students">{s.name}</button>
+                        </td>
+                        <td className="px-5 py-3 text-xs capitalize text-brand-600">{s.school_type.replace('_', ' ')}</td>
+                        <td className="px-5 py-3 text-xs uppercase text-brand-600">{s.education_level}</td>
+                        <td className="px-5 py-3 text-xs text-brand-600">{s.district ?? '—'}</td>
+                        <td className="px-5 py-3"><Badge tone={s.status === 'active' ? 'green' : s.status === 'suspended' ? 'red' : 'slate'}>{s.status}</Badge></td>
+                        <td className="px-5 py-3">
+                          {s.sub_status ? <Badge tone={s.sub_status === 'active' ? 'green' : s.sub_status === 'expired' ? 'red' : 'amber'}>{s.sub_status}{s.sub_ends_on ? ` → ${s.sub_ends_on}` : ''}</Badge> : <Badge>none</Badge>}
+                        </td>
+                        <td className="px-5 py-3 text-right">
+                          <div className="flex justify-end gap-2 text-xs">
+                            <button className="font-bold text-brand-600 hover:text-brand-800" onClick={() => setSubFor(s)}>Subscription</button>
+                            {s.status === 'active'
+                              ? <button className="font-bold text-red-600 hover:underline" onClick={() => setStatus(s.code, 'suspended')}>Suspend</button>
+                              : <button className="font-bold text-success-700 hover:underline" onClick={() => setStatus(s.code, 'active')}>Reactivate</button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </Table>
+                )}
+              </Card>
+            </>
+          )}
+        </main>
       </div>
 
       {showRegister && <RegisterSchoolModal onClose={() => setShowRegister(false)} onDone={(msg) => { setShowRegister(false); setToast({ msg, tone: 'green' }); load(); }} />}
