@@ -372,8 +372,13 @@ database per school at runtime). Cloudflare D1 is not used.
 2. Set secrets (never commit them):
    `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
    `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
-3. Deploy: `npm install && npm run deploy:cf`.
-4. Open the printed Workers URL, sign in at `/platform-login` with the bootstrap
+3. In **Workers → leonesis → Settings → Builds**, set Root directory / Path to `/`,
+   Build command to `npm run build`, Deploy command to
+   `npx wrangler deploy --config wrangler.jsonc`, and Non-production branch deploy
+   command to `npx wrangler versions upload --config wrangler.jsonc`. The explicit
+   `--config` is required: bare `npx wrangler deploy` fails at the workspace root.
+4. For a local deploy, run `npm install && npm run deploy:cf`.
+5. Open the printed Workers URL, sign in at `/platform-login` with the bootstrap
    credentials from the container logs, then register a school.
 
 `npm run dev:cf` runs the same stack locally. Container disks are ephemeral: logos,
