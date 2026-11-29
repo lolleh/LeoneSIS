@@ -23,6 +23,7 @@ export const config = {
     port: Number(env.POSTGRES_PORT ?? 5432),
     user: env.POSTGRES_USER ?? 'sis_app',
     password: env.POSTGRES_PASSWORD ?? 'sis_dev_password',
+    sslMode: env.POSTGRES_SSLMODE ?? '',
     centralDb: env.CENTRAL_DB ?? 'sis_platform',
     schoolDbPrefix: env.SCHOOL_DB_PREFIX ?? 'sis_school_',
   },
@@ -56,5 +57,6 @@ export const config = {
 /** Connection string builder */
 export function dbUrl(database: string): string {
   const { user, password, host, port } = config.db;
-  return `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${database}`;
+  const ssl = config.db.sslMode ? `?sslmode=${encodeURIComponent(config.db.sslMode)}` : '';
+  return `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${database}${ssl}`;
 }

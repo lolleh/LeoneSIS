@@ -18,6 +18,7 @@ export class ApiContainer extends DurableObject {
           POSTGRES_PORT: String(this.env.POSTGRES_PORT ?? "5432"),
           POSTGRES_USER: this.env.POSTGRES_USER,
           POSTGRES_PASSWORD: this.env.POSTGRES_PASSWORD,
+          POSTGRES_SSLMODE: this.env.POSTGRES_SSLMODE ?? "require",
           CENTRAL_DB: this.env.CENTRAL_DB ?? "sis_platform",
           SCHOOL_DB_PREFIX: this.env.SCHOOL_DB_PREFIX ?? "sis_school_",
           JWT_ACCESS_SECRET: this.env.JWT_ACCESS_SECRET,

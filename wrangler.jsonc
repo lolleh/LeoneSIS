@@ -42,6 +42,7 @@
     "POSTGRES_HOST": "your-postgres-host.example.com",
     "POSTGRES_PORT": "5432",
     "POSTGRES_USER": "sis_app",
+    "POSTGRES_SSLMODE": "require",
     "CENTRAL_DB": "sis_platform",
     "SCHOOL_DB_PREFIX": "sis_school_",
     "R2_BUCKET_NAME": "leonesis-uploads",

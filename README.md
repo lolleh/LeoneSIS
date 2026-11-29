@@ -367,7 +367,8 @@ bucket plus an R2 API token scoped to it, and a PostgreSQL server whose role may
 `CREATE DATABASE`, `DROP DATABASE` and `pg_terminate_backend` (the app provisions one
 database per school at runtime). Cloudflare D1 is not used.
 
-1. Edit `wrangler.jsonc`: set `name`, `POSTGRES_HOST`, `POSTGRES_USER`, `CENTRAL_DB`,
+1. Edit `wrangler.jsonc`: set `name`, `POSTGRES_HOST`, `POSTGRES_USER`,
+   `POSTGRES_SSLMODE` (`require` for managed Postgres), `CENTRAL_DB`,
    `R2_BUCKET_NAME` and `R2_ACCOUNT_ID`.
 2. Set secrets (never commit them):
    `POSTGRES_PASSWORD`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`,
