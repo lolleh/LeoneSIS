@@ -374,9 +374,10 @@ database per school at runtime). Cloudflare D1 is not used.
    `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
 3. In **Workers → leonesis → Settings → Builds**, set Root directory / Path to `/`,
    Build command to `npm run build`, Deploy command to
-   `npx wrangler deploy --config wrangler.jsonc`, and Non-production branch deploy
-   command to `npx wrangler versions upload --config wrangler.jsonc`. The explicit
-   `--config` is required: bare `npx wrangler deploy` fails at the workspace root.
+   `npx wrangler deploy --config wrangler.jsonc`, and Preview command to
+   `npx wrangler preview --config wrangler.jsonc`. The explicit `--config` is
+   required: bare `npx wrangler deploy` fails at the workspace root. Do not use
+   `wrangler versions upload` for previews: it does not update container images.
 4. For a local deploy, run `npm install && npm run deploy:cf`.
 5. Open the printed Workers URL, sign in at `/platform-login` with the bootstrap
    credentials from the container logs, then register a school.
