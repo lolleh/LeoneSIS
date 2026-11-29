@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sis_app
+          POSTGRES_PASSWORD: sis_dev_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sis_app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PLATFORM_ADMIN_PASSWORD: ci-platform-passw0rd-Aa1!
+      JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789abcdef
+      JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef0123456789abcdef
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & build API
+        run: npm run build -w apps/api
+
+      - name: Typecheck & build web
+        run: npm run build -w apps/web
+
+      - name: Start API against Postgres service
+        run: |
+          npx tsx apps/api/src/index.ts > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4000/api/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -sf http://localhost:4000/api/health
+
+      - name: Run E2E test suite
+        run: PLATFORM_PASS="$PLATFORM_ADMIN_PASSWORD" npm test
+
+      - name: Upload API log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-log
+          path: api.log

@@ -1,0 +1,26 @@
+{
+  "name": "leonesis",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LeoneSIS — Multi-School Student Information Management System for Sierra Leone",
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web --",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "build:cf": "npm run build -w apps/api && npm run build -w apps/web",
+    "dev:cf": "wrangler dev --config wrangler.jsonc",
+    "deploy:cf": "npm run build:cf && wrangler deploy --config wrangler.jsonc",
+    "test": "node --test apps/api/test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.136.0"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "leonesis",
+  "main": "./cloudflare/worker.js",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./apps/web/dist/",
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "containers": [
+    {
+      "class_name": "ApiContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          "dockerfile": "./cloudflare/Dockerfile",
+          "build_context": "."
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "API",
+        "class_name": "ApiContainer"
+      }
+    ]
+  },
+  "exports": {
+    "ApiContainer": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "POSTGRES_HOST": "your-postgres-host.example.com",
+    "POSTGRES_PORT": "5432",
+    "POSTGRES_USER": "sis_app",
+    "CENTRAL_DB": "sis_platform",
+    "SCHOOL_DB_PREFIX": "sis_school_",
+    "R2_BUCKET_NAME": "leonesis-uploads",
+    "R2_ACCOUNT_ID": "your-cloudflare-account-id",
+    "R2_BUCKET_PREFIX": ""
+  }
+}
